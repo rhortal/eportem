@@ -15,8 +15,13 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   copy goes with the next mirror run (`--delete`). Paperless and CheckIn healthy after.
 - Live runs 2026-11-25 to 2026-11-27 all `recorded`, no errors. The container's start
   at 03:31 UTC on 2026-11-29 is the Sunday 04:30 host reboot, not a crash.
+- README now opens with a "Try it" line pointing would-be beta testers to
+  `https://checkin.hortal.me` (`72d9ccb`, visible on GitHub). The portability test allows
+  that host by name, and the local denylist's `hortal.me` no longer matches inside an
+  allowed URL host (only there).
 - Next: the cron clean-up (PLAN.md phase 8, step 6) about 2026-12-08, if the coming
-  week is clean too.
+  week is clean too. Its README rewrite should also refresh the top of the README: the
+  Features list still describes the cron scripts ("triggered by cron", `EPORTEM_HTTP`).
 
 ## Earlier (2026-11-25, afternoon, on the work Mac): three languages (D-029)
 
