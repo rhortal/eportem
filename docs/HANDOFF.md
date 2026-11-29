@@ -7,7 +7,18 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 `docs/OPERATIONS.md`, the plan in
 `docs/refactor/PLAN.md`, the decisions in `docs/refactor/DECISIONS.md`.
 
-## Start here (2026-11-25, afternoon, on the work Mac): three languages (D-029)
+## Start here (2026-11-29, on the work Mac): old volumes deleted
+
+- Deleted on `omv`: the volumes `eportem_eportem-data`, `eportem_glitchtip-db`,
+  `eportem_glitchtip-uploads` (no container used them) and
+  `/srv/mergerfs/datauu/Dockerdata/paperless/db.MOVED-TO-SSD-20261121`; its `backupu`
+  copy goes with the next mirror run (`--delete`). Paperless and CheckIn healthy after.
+- Live runs 2026-11-25 to 2026-11-27 all `recorded`, no errors. The container's start
+  at 03:31 UTC on 2026-11-29 is the Sunday 04:30 host reboot, not a crash.
+- Next: the cron clean-up (PLAN.md phase 8, step 6) about 2026-12-08, if the coming
+  week is clean too.
+
+## Earlier (2026-11-25, afternoon, on the work Mac): three languages (D-029)
 
 - The web UI and the website speak English, Spanish and Catalan. UI texts moved from
   `checkin/web/i18n.py` to JSON catalogues in `checkin/locales/` (`checkin/i18n.py`);
@@ -184,7 +195,7 @@ CheckIn on `omv` now clocks for real; cron no longer does (PLAN.md phase 8, step
    conflicts: `main` has nothing the branch lacks), push, and point the worktree on
    `omv` at `main` instead of the branch. The branch keeps `run.sh` and the cron
    path at the root, so the cron checkout (the rollback) still works after a pull.
-3. About 2026-11-28 (approved): delete the volumes `eportem_eportem-data`,
+3. Done 2026-11-29: deleted the volumes `eportem_eportem-data`,
    `eportem_glitchtip-db`, `eportem_glitchtip-uploads`, and on the homelab side
    `Dockerdata/paperless/db.MOVED-TO-SSD-20261121`.
 4. About 2026-12-08, after two clean weeks (PLAN.md phase 8, step 6): delete the

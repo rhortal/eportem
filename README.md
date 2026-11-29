@@ -4,6 +4,8 @@ CheckIn automates clocking in and out on ePortem: start of day, lunch break, ret
 
 Optionally, it notifies you on Telegram and Slack, and can keep your Slack status in sync with what you're doing.
 
+**Try it:** CheckIn is in final testing at <https://checkin.hortal.me>, and early-access places are limited. If you clock on ePortem and would like to be a beta tester, that page tells you how to get in touch.
+
 ePortem is a SaaS solution used in Spain for HR-related tasks. CheckIn automates the functionality that enables people to track the time they spend at work every day, as required by Spanish law.
 
 CheckIn is an independent project, not made, endorsed or supported by ePortem; "ePortem" is a trademark of its owner and is used here only to say which site CheckIn works with. The project was called ePortem until 2026-11-21: the service still reads its old `EPORTEM_*` settings and `eportem.db` database file (see [Running the service](#running-the-service-with-docker-refactor-branch)).

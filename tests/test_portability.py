@@ -27,6 +27,7 @@ ALLOWED_HOSTS = {
     "www.w3.org",                              # the SVG namespace, an identifier rather than a link
     "www.aepd.es",                             # Spain's data protection authority, in the website's privacy policy
     "github.com",                              # the public repository
+    "checkin.hortal.me",                       # the public website, linked from the README
     "python-poetry.org", "pdm.fming.dev",      # comments in the stock Python .gitignore
     "fake-eportem", "glitchtip",               # service names in docker-compose.yml
     "testserver",                              # the host FastAPI's test client uses
@@ -71,8 +72,10 @@ def find_problems(name, text, denylist=()):
                 problems.append(f"{where}: URL host {m.group(1)!r} is not on the allow-list")
         for m in PRIVATE_IP.finditer(line):
             problems.append(f"{where}: private IP address {m.group(0)!r}")
+        # An allowed URL host is allowed on purpose, so the denylist doesn't see it (only there).
+        rest = URL_HOST.sub(lambda m: "" if host_allowed(m.group(1)) else m.group(0), line)
         for word in denylist:
-            if re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", line, re.IGNORECASE):
+            if re.search(rf"(?<![\w-]){re.escape(word)}(?![\w-])", rest, re.IGNORECASE):
                 problems.append(f"{where}: {word!r} from .portability-denylist")
     return problems
 
@@ -126,6 +129,12 @@ class FindProblemsTest(unittest.TestCase):
     def test_denylist_matches_whole_words_in_any_case(self):
         self.assertEqual(len(find_problems("f", "deploy to MyBox now", ["mybox"])), 1)
         self.assertEqual(find_problems("f", "mybox2 and notmybox", ["mybox"]), [])
+
+    def test_denylist_skips_only_an_allowed_url_host(self):
+        deny = ["hortal.me"]
+        self.assertEqual(find_problems("f", "see <https://checkin.hortal.me>", deny), [])
+        self.assertEqual(len(find_problems("f", "or write to checkin.hortal.me directly", deny)), 1)
+        self.assertEqual(len(find_problems("f", "https://checkin.hortal.me and hortal.me", deny)), 1)
 
     def test_denylist_domain_matches_after_a_subdomain(self):
         self.assertEqual(len(find_problems("f", "git.myhome.example-dns.net", ["example-dns.net"])), 1)

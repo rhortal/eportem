@@ -28,7 +28,8 @@ Details for each item are in `docs/HANDOFF.md`.
 - [x] 2026-11-18 evening: shadow deployed on `omv` (dry run, sends nothing).
 - [x] Shadow reports from 2026-11-19; switched to the service 2026-11-24
       09:30; first full live day clean; `main` fast-forwarded the same evening.
-- [ ] About 2026-11-28: delete the old volumes (list in `docs/HANDOFF.md`).
+- [x] 2026-11-29: old volumes and the old Paperless DB folder deleted (list in
+      `docs/HANDOFF.md`).
 - [ ] About 2026-12-08, after two clean weeks: remove the cron path (PLAN.md
       phase 8, step 6).
 - [x] `checkin.hortal.me`: a Cloudflare DNS record and an nginx-proxy-manager
