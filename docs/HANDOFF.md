@@ -7,7 +7,7 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 `docs/OPERATIONS.md`, the plan in
 `docs/refactor/PLAN.md`, the decisions in `docs/refactor/DECISIONS.md`.
 
-## Start here (2026-12-05, on the work Mac): bounds on everything that grows (D-030), pushed, not deployed
+## Start here (2026-12-05, on the work Mac): bounds on everything that grows (D-030), live
 
 - History by date range (at most 31 days, shortcuts, earlier/later), the same cap on
   `GET /api/v1/runs`, daily retention (`checkin/retention.py`, three new
@@ -18,10 +18,12 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 - Also fixed: holiday names and time-off notes on the home and calendar pages are
   marked `translate="no"`. Without it the untranslated-text test failed in any week
   with a public holiday showing (it failed on `main` this week, 8 December).
-- Committed as `b0e1f5e` and pushed; not deployed yet. Before deploying to `omv`: take a backup first. The
-  first scheduler tick after the restart runs retention, which deletes run logs
-  (the text, not the runs) older than 90 days, so everything before early September
-  2026, plus expired sessions and dead tokens. Runs are kept 10 years, so none go.
+- Live on `omv` since 2026-12-05 09:31 CET (`cd34178`; a Saturday, no runs planned).
+  Backup before: `/data/backups/checkin-20261205-083003.db`. readyz 200, the new
+  container took the scheduler lock, and the first retention deleted only 1 expired
+  web session and 1 device grant: the service's runs start on 2026-11-17, so no run
+  log was old enough. No migration, so rolling back is checking out `2c9b3f3` and
+  rebuilding.
 
 ## Earlier (2026-11-29, on the work Mac): old volumes deleted
 
