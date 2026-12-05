@@ -1,9 +1,15 @@
 """Check that ePortem's pages still have the structure the clock engine relies on.
 
 The same checks run against the fake ePortem in the tests, and against the real
-site by hand (docs/refactor/PLAN.md, section 7):
+site by hand (docs/refactor/PLAN.md, section 7), with a person's account as the
+service holds it (inside the container, so the settings and database are there):
 
-    venv/bin/python -m checkin.contract --activity-ids 1,1293,2
+    python -m checkin check-contract --user NAME
+
+or, outside the service, with credentials in the environment or an env file
+(EPORTEM_USERNAME, EPORTEM_PASSWORD) and the activity IDs given:
+
+    python -m checkin.contract --env-file FILE --activity-ids OFFICE,HOME,LUNCH
 
 The real run is read-only. It reuses the saved session (logging in with the
 browser only if it has expired), fetches the login page and the dashboard, and
@@ -213,39 +219,83 @@ def run(clock, login_html, activity_ids=None, save_dir=None, out=print):
     return all(r.ok for r in login_results + dashboard_results)
 
 
-def main(argv=None):
-    import requests
+def _clock_for_user(username_in_service, base_url=None):
+    """(HttpClock, activity IDs) for a person's account as the service holds it:
+    the decrypted credentials, their activity IDs and their saved session (which
+    the run refreshes, as a clock run would)."""
+    from sqlalchemy import select
+
+    from checkin.core.activities import ActivityIds
+    from checkin.core.clock_http import HttpClock
+    from checkin.db.crypto import SecretBox
+    from checkin.db.engine import make_engine, make_sessionmaker
+    from checkin.db.models import EportemAccount, User
+    from checkin.db.repo import DbCookieStore
+    from checkin.scheduler.runner import Engine
+    from checkin.settings import load_settings
+
+    settings = load_settings()
+    if base_url:
+        settings = settings.model_copy(update={"target_url": base_url})
+    sessionmaker = make_sessionmaker(make_engine(settings.effective_database_url))
+    box = SecretBox.from_settings(settings)
+    with sessionmaker() as db:
+        user = db.scalar(select(User).where(User.username == username_in_service))
+        account = db.get(EportemAccount, user.id) if user else None
+        if account is None:
+            raise LookupError(f"no ePortem account for {username_in_service!r} in the service")
+        username, password = account.username, box.decrypt(account.password_enc)
+        found = (account.office_activity_id, account.home_activity_id, account.lunch_pause_id)
+    ids = ActivityIds(*found) if all(found) else None
+    engine = Engine(settings)
+    clock = HttpClock(target=engine.target, activity_ids=ids, cookie_store=DbCookieStore(sessionmaker, user.id, box),
+                      make_driver=engine.make_driver, login_driver=engine.login_for(username, password))
+    return clock, ids
+
+
+def _clock_from_env(args):
     from dotenv import load_dotenv
 
     from checkin.core import browser
     from checkin.core.activities import ActivityIds
     from checkin.core.clock_http import HttpClock
-    from checkin.core.cookies import FileCookieStore
+    from checkin.core.cookies import FileCookieStore, MemoryCookieStore
     from checkin.core.target import DEFAULT_BASE_URL, Target
 
-    parser = argparse.ArgumentParser(description="Read-only check of ePortem's page structure.")
-    parser.add_argument("--base-url", default=DEFAULT_BASE_URL)
-    parser.add_argument("--env-file", default="config/.env",
-                        help="where EPORTEM_USERNAME / EPORTEM_PASSWORD / HEADLESS_BROWSING are")
-    parser.add_argument("--cookie-file", default="config/.session_cookies.json",
-                        help="the saved session to reuse (and update)")
-    parser.add_argument("--activity-ids", help="OFFICE,HOME,LUNCH, to check this account's buttons too")
-    parser.add_argument("--save", metavar="DIR", help="keep the fetched pages here")
-    args = parser.parse_args(argv)
-
-    load_dotenv(args.env_file)
+    if args.env_file:
+        load_dotenv(args.env_file)
     username, password = os.getenv("EPORTEM_USERNAME"), os.getenv("EPORTEM_PASSWORD")
     if not username or not password:
-        print("EPORTEM_USERNAME and EPORTEM_PASSWORD must be set (see --env-file).", file=sys.stderr)
-        return 2
+        raise LookupError("EPORTEM_USERNAME and EPORTEM_PASSWORD must be set (or use --user).")
     ids = ActivityIds(*args.activity_ids.split(",")) if args.activity_ids else None
-    target = Target(args.base_url)
     headless = os.getenv("HEADLESS_BROWSING", "YES") == "YES"
-    clock = HttpClock(target=target, activity_ids=ids, cookie_store=FileCookieStore(args.cookie_file),
+    store = FileCookieStore(args.cookie_file) if args.cookie_file else MemoryCookieStore()
+    clock = HttpClock(target=Target(args.base_url or DEFAULT_BASE_URL), activity_ids=ids, cookie_store=store,
                       make_driver=lambda: browser.create_driver(headless=headless),
                       login_driver=lambda d: browser.login(d, username, password))
+    return clock, ids
+
+
+def main(argv=None):
+    import requests
+
+    from checkin.core import browser
+
+    parser = argparse.ArgumentParser(description="Read-only check of ePortem's page structure.")
+    parser.add_argument("--user", help="use this person's account, IDs and session from the service's database")
+    parser.add_argument("--base-url", help="the site to check (default: the service's target, or ePortem)")
+    parser.add_argument("--env-file", help="without --user: a file with EPORTEM_USERNAME / EPORTEM_PASSWORD")
+    parser.add_argument("--cookie-file", help="without --user: a saved session to reuse and update")
+    parser.add_argument("--activity-ids", help="without --user: OFFICE,HOME,LUNCH, to check the account's buttons")
+    parser.add_argument("--save", metavar="DIR", help="keep the fetched pages here")
+    args = parser.parse_args(argv)
+    try:
+        clock, ids = _clock_for_user(args.user, args.base_url) if args.user else _clock_from_env(args)
+    except LookupError as e:
+        print(str(e).strip("'\""), file=sys.stderr)
+        return 2
     clock.ensure_session()
-    login_html = requests.get(target.login_url, timeout=30, headers={"User-Agent": browser.USER_AGENT}).text
+    login_html = requests.get(clock.target.login_url, timeout=30, headers={"User-Agent": browser.USER_AGENT}).text
     ok = run(clock, login_html, ids, args.save)
     print("Contract OK." if ok else "Contract FAILED: the site changed; see the FAIL lines above.")
     return 0 if ok else 1

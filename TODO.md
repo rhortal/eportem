@@ -30,8 +30,8 @@ Details for each item are in `docs/HANDOFF.md`.
       09:30; first full live day clean; `main` fast-forwarded the same evening.
 - [x] 2026-11-29: old volumes and the old Paperless DB folder deleted (list in
       `docs/HANDOFF.md`).
-- [ ] About 2026-12-08, after two clean weeks: remove the cron path (PLAN.md
-      phase 8, step 6).
+- [x] 2026-12-05: the cron path removed (PLAN.md phase 8, step 6; D-031), in the
+      repository and on `omv`.
 - [x] `checkin.hortal.me`: a Cloudflare DNS record and an nginx-proxy-manager
       proxy host (found in place on 2026-11-21, see `docs/HANDOFF.md`). Since
       2026-11-25 the app is `checkin-app.hortal.me` and `checkin.hortal.me` is the
@@ -50,6 +50,6 @@ Details for each item are in `docs/HANDOFF.md`.
       `checkin/locales/` (D-029, 2026-11-25), with tests that fail on a missing
       key or untranslated UI text. Still English only: Telegram/Slack
       notifications and alerts (written in `checkin/core/actions.py` and the
-      scheduler, shared with the cron scripts until they go), emails, API error
+      scheduler), emails, API error
       messages (the problems shown on forms too) and the CLI. Next languages for
       Spain: Basque and Galician (a catalogue each, plus the website pages).

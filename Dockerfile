@@ -16,11 +16,9 @@ WORKDIR /app
 COPY requirements.txt requirements-service.txt ./
 RUN pip install --no-cache-dir -r requirements-service.txt
 
-# The service, the fake ePortem (for trying it out), and the legacy modules
-# import-legacy reads its constants from.
+# The service, the fake ePortem (for trying it out) and the skill for AI agents.
 COPY checkin ./checkin
 COPY fake_eportem ./fake_eportem
-COPY utility ./utility
 COPY skill ./skill
 
 ENV PYTHONUNBUFFERED=1 \

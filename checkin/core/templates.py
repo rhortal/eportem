@@ -153,11 +153,3 @@ def template_to_dict(template):
         return out
     return {"key": template.key, "name": template.name, "description": template.description,
             "days": {str(wd): day(d) for wd, d in sorted(template.days.items())}}
-
-
-def matching_builtin(template):
-    """The built-in template with exactly these days, or None."""
-    for t in BUILTIN_TEMPLATES.values():
-        if t.days == template.days:
-            return t
-    return None

@@ -72,7 +72,7 @@ class DayChange:
 
 def regional_holidays(country, region, year):
     """{date: name} of public holidays, from the `holidays` package (imported
-    only when used, so the legacy cron scripts don't need it)."""
+    only when used)."""
     return dict(_regional_holidays(country, region, year))
 
 

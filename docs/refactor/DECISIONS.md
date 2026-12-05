@@ -490,3 +490,33 @@ filling the database. (5) **The rate limiter's memory:** its keys include typed
 usernames, so it dropped nothing and could grow without end; it now forgets keys
 with no event inside the window and holds at most 10,000 keys, oldest first.
 No migration: no table changed.
+
+**D-031: The cron path is removed** (Accepted, 2026-12-05, owner's request; PLAN.md phase 8, step 6)
+
+The service had clocked alone since 2026-11-24: by 2026-12-05 every run since the
+switch was recorded (35 over HTTP or the browser) and every day check was ok, so the
+owner asked for step 6 three days before the two clean weeks were up. (1) **Removed
+from the repository:** `run.sh`, `main.py`, `eportem_action.py`, the per-action
+wrappers, the override CLIs, `install-reqs.sh`, `run_tests.sh`, `command/`,
+`config/`, `utility/`, and their tests; `checkin/legacy_import.py` (`import-legacy`)
+and `checkin/shadow.py` (`shadow-report`), which only existed to move from cron;
+`checkin/core/overrides.py`, the cron `config.json` helpers in
+`checkin/core/schedule.py`, `templates.matching_builtin` and the kill-switch hook,
+which nothing else used. The last tree with all of it is the tag
+`archive/cron-scripts`, like the earlier experiments (`archive/...` tags). (2) **Tests
+kept by porting, not by keeping the scripts:** the cron tests also covered the
+engine through the scripts' re-exports (`checkin/core/actions.py` would have dropped
+from 94% to 67%, `notify.py` from 99% to 67%). The browser flow, follow-ups, login
+budget, the already-started guard and diagnostics are now tested on `ClockAction`
+directly (`tests/core/test_actions_browser.py`), and Telegram, Slack and the status
+on `checkin.core.notify` (`tests/core/test_notify_channels.py`); the contract test
+has its own captured pages. (3) **The contract check reads the service's account:**
+`check-contract --user NAME`, run in the container, takes the credentials, activity
+IDs and saved session from the database, so no plaintext credentials file is
+needed on the host any more; `--env-file` stays for use outside the service.
+(4) **On the host:** the cron checkout (`config/.env` with the plaintext password,
+cookies, scripts) and the commented crontab lines and their backups are removed;
+its `logs/` are archived first; the service moves from a worktree of that checkout
+to a clone of its own (paths in `docs/OPERATIONS.md`). The Compose project name
+(`checkin`) stays, so the data volume is untouched. The rollback to cron no longer
+exists; the rollback for the service is a backup and an older image.

@@ -5,13 +5,11 @@
     config docs       regenerate .env.example and the settings table in README.md
     config new-key    print a new secret key for CHECKIN_SECRET_KEY
     migrate           create or upgrade the database
-    import-legacy     bring a person's cron set-up into the database (see checkin/legacy_import.py)
     scheduler         run the scheduler in the foreground (until Ctrl-C or SIGTERM)
     serve             run the web app, API and scheduler (what the container runs)
     create-admin      create an admin (password from EPORTEM_NEW_PASSWORD or a prompt)
     create-token      create a personal access token for a person and print it once
     backup            copy the SQLite database to <data dir>/backups (keeps the newest 7)
-    shadow-report     compare a dry-run service with the cron scripts' logs/actions.log
     check-contract    read-only check of the real site (see checkin/contract.py)
 """
 import argparse
@@ -77,35 +75,6 @@ def _migrate(args):
         return 2
     migrate(settings.effective_database_url)
     print("Database is up to date.")
-    return 0
-
-
-def _import_legacy(args):
-    from checkin.db.crypto import SecretBox
-    from checkin.db.engine import make_engine, make_sessionmaker
-    from checkin.legacy_import import ImportError_, import_legacy
-    settings = _load_settings_or_exit()
-    if settings is None:
-        return 2
-    engine = make_engine(settings.effective_database_url)
-    with make_sessionmaker(engine)() as db:
-        try:
-            report = import_legacy(db, settings, SecretBox.from_settings(settings), args.source,
-                                   args.user, args.email)
-        except ImportError_ as e:
-            db.rollback()
-            print("Nothing imported:", file=sys.stderr)
-            for p in e.problems:
-                print(f"  - {p}", file=sys.stderr)
-            return 2
-        for line in report.lines:
-            print(f"  {line}")
-        if args.dry_run:
-            db.rollback()
-            print("Dry run: nothing was saved.")
-        else:
-            db.commit()
-            print("Imported.")
     return 0
 
 
@@ -214,36 +183,12 @@ def _backup(args):
     return 0
 
 
-def _shadow_report(args):
-    from checkin.shadow import compare
-    settings = _load_settings_or_exit()
-    if settings is None:
-        return 2
-    with _db(settings)() as db:
-        try:
-            report = compare(db, args.user, args.actions_log, args.days, settings.window_minutes)
-        except ValueError as e:
-            print(str(e), file=sys.stderr)
-            return 2
-    for date, ok, lines in report:
-        print(f"{date} {'OK' if ok else 'DIFFERENT'}")
-        print("\n".join(lines))
-    if not report:
-        print("Nothing to compare yet.")
-    return 0 if all(ok for _, ok, _ in report) else 1
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="checkin", description="CheckIn service commands.")
     sub = parser.add_subparsers(dest="command", required=True)
     config = sub.add_parser("config", help="settings")
     config.add_argument("action", choices=["check", "show", "docs", "new-key"])
     sub.add_parser("migrate", help="create or upgrade the database")
-    imp = sub.add_parser("import-legacy", help="import a person's cron set-up")
-    imp.add_argument("--user", required=True, help="the person's username in the service")
-    imp.add_argument("--email")
-    imp.add_argument("--from", dest="source", default=str(REPO), help="the cron checkout (default: this one)")
-    imp.add_argument("--dry-run", action="store_true")
     sub.add_parser("scheduler", help="run the scheduler in the foreground")
     sub.add_parser("serve", help="run the web app, API and scheduler")
     adm = sub.add_parser("create-admin", help="create an admin")
@@ -256,10 +201,6 @@ def main(argv=None):
     tok.add_argument("--expires-in-days", type=int)
     bk = sub.add_parser("backup", help="back up the SQLite database")
     bk.add_argument("--keep", type=int, default=7)
-    sh = sub.add_parser("shadow-report", help="compare a dry-run service with cron")
-    sh.add_argument("--user", required=True)
-    sh.add_argument("--actions-log", required=True)
-    sh.add_argument("--days", type=int, default=7)
     sub.add_parser("check-contract", help="read-only check of the real site", add_help=False)
     args, rest = parser.parse_known_args(argv)
     if args.command != "check-contract" and rest:
@@ -268,8 +209,6 @@ def main(argv=None):
         return _config(args)
     if args.command == "migrate":
         return _migrate(args)
-    if args.command == "import-legacy":
-        return _import_legacy(args)
     if args.command == "scheduler":
         return _scheduler(args)
     if args.command == "serve":
@@ -280,8 +219,6 @@ def main(argv=None):
         return _create_token(args)
     if args.command == "backup":
         return _backup(args)
-    if args.command == "shadow-report":
-        return _shadow_report(args)
     from checkin import contract
     return contract.main(rest)
 

@@ -4,8 +4,8 @@
 
 - `README.md`: the project documentation (features, usage, settings, CLI,
   testing, development).
-- `docs/OPERATIONS.md`: the live host and its state (cron, Chromium, mail,
-  Slack credentials, deploying). Read it when an automated run fails.
+- `docs/OPERATIONS.md`: the live host and its state (the service, deploying,
+  backups, rollback). Read it when an automated run fails.
 - `docs/HANDOFF.md`: where ongoing work stands and how to continue it.
   Update it at the end of each session.
 - `docs/refactor/PLAN.md` and `docs/refactor/DECISIONS.md`: the refactor to a
@@ -47,8 +47,9 @@ the code and fix what's gone stale, even if the user didn't ask.
 There is one real ePortem account and it is in live use. Nothing in development
 or tests may call the real clock endpoint. Use the fake ePortem
 (`fake_eportem/`). The only sanctioned contact with the real site from
-development is the read-only contract check (`python -m checkin.contract`),
-run on the host at a time no cron line is due.
+development is the read-only contract check (`python -m checkin check-contract
+--user NAME`, inside the service's container on the host), at a time no run is
+due.
 
 ## Archived experiments: web UI, Docker and mock server (removed 2026-08-10)
 
@@ -84,8 +85,11 @@ branch worth looking at first (with known issues to fix, not copy as-is).
 Replaced cron with a built-in scheduler, and added multiple users, a web UI
 and API, and Docker packaging. Built on `refactor/multiuser-service` and
 merged into `main` after the cutover (PLAN.md phase 8) went clean; the
-service is what clocks now. Update `docs/refactor/PLAN.md` and
+service is the only thing that clocks. Update `docs/refactor/PLAN.md` and
 `docs/refactor/DECISIONS.md` in the same commit as the code they describe.
-The cron scripts at the root stay, working, as the rollback until phase 8
-step 6 removes them; don't break them before then. Never hold a database write lock across network I/O
-(D-019).
+Never hold a database write lock across network I/O (D-019).
+
+The cron scripts (`run.sh`, `main.py`, `eportem_action.py`, the per-action
+wrappers, `utility/`, `config/`, `command/`) were removed on 2026-12-05 (D-031),
+with `import-legacy` and `shadow-report`, which only existed to move from cron.
+The tag `archive/cron-scripts` keeps the last tree that had them.

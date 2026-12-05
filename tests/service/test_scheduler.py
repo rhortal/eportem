@@ -6,7 +6,16 @@ from unittest.mock import patch
 
 from sqlalchemy import select
 
-from checkin.db.models import DayChangeRow, DayCheck, EportemAccount, PlannedRun, RunLog, User, UserSchedule
+from checkin.db.models import (
+    DayChangeRow,
+    DayCheck,
+    EportemAccount,
+    EportemSession,
+    PlannedRun,
+    RunLog,
+    User,
+    UserSchedule,
+)
 from checkin.db.repo import new_user
 from checkin.scheduler.runner import Engine
 from checkin.scheduler.scheduler import Scheduler
@@ -263,27 +272,6 @@ class TestDryRun(SchedulerCase):
         self.assertEqual(self.runs(uid)["start_day"].status, "skipped")
         real_alert.assert_not_called()
 
-    def test_shadow_report_matches_cron(self):
-        import tempfile
-        from pathlib import Path
-
-        from checkin.shadow import compare
-        self.person(0, homes=(2,))
-        self.run_day(self.scheduler())
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "actions.log"
-            log.write_text("".join(f"2026-11-18T{t}:00 2026-11-18 {a} home http\n" for a, t in (
-                ("start_day", "08:58"), ("lunch_break", "13:27"), ("after_lunch", "14:31"), ("stop_day", "18:02"))))
-            with self.Session() as db:
-                (date, ok, lines), = compare(db, "user0", str(log), 1, 15, today=DAY)
-            self.assertTrue(ok, lines)
-            log.write_text("2026-11-18T08:58:00 2026-11-18 start_day office http\n")
-            with self.Session() as db:
-                (date, ok, lines), = compare(db, "user0", str(log), 1, 15, today=DAY)
-        self.assertFalse(ok)
-        self.assertIn("different location", lines[0])
-        self.assertIn("cron did not record it", lines[1])
-
     def test_plans_and_logs_but_never_sends(self):
         uid = self.person(0)
         self.run_day(self.scheduler())
@@ -322,3 +310,41 @@ class TestAWeekForManyPeople(SchedulerCase):
         total = sum(len(self.fake.events_for(f"U{i}")) for i in range(30))
         self.assertEqual(total, len(runs))
         self.assertEqual(self.alerts, [])
+
+
+class TestContractWithTheServicesAccount(SchedulerCase):
+    """`check-contract --user NAME` reads the account, IDs and session from the
+    database, never from a file, and never requests the clock URL."""
+
+    def contract(self, *argv):
+        import contextlib
+        import io
+
+        from checkin import contract
+        from checkin.scheduler import runner
+        settings = self.settings.model_copy(update={"database_url": self.url})
+        out = io.StringIO()
+        with patch("checkin.settings.load_settings", return_value=settings), \
+                patch.object(runner, "Engine", lambda s: self.engine), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = contract.main(list(argv))
+        return code, out.getvalue()
+
+    def test_a_persons_account_passes(self):
+        self.person(0)
+        code, out = self.contract("--user", "user0")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Contract OK.", out)
+        self.assertNotIn("pw0", out)
+        from fake_eportem.server import CLOCK_PATH
+        self.assertNotIn(CLOCK_PATH, self.fake.paths)
+        self.assertEqual(self.fake.events, [])
+        with self.Session() as db:
+            self.assertIsNotNone(db.get(EportemSession, 1))  # the session it made is kept
+
+    def test_no_such_person_or_no_credentials(self):
+        self.assertEqual(self.contract("--user", "nobody")[0], 2)
+        with patch.dict("os.environ", {"EPORTEM_USERNAME": "", "EPORTEM_PASSWORD": ""}):
+            code, out = self.contract()
+        self.assertEqual(code, 2)
+        self.assertIn("--user", out)

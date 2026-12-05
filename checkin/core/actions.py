@@ -41,7 +41,7 @@ MAX_DIAGNOSTICS_FILES = 20  # newest files kept in the diagnostics dir (a set is
 BUSINESS_TRIP_STATUS_TEXT = "On a business trip"
 BUSINESS_TRIP_STATUS_EMOJI = ":airplane:"
 
-# Anti-forgery token values in saved pages (same pattern as utility/capture_dashboard.py).
+# Anti-forgery token values in saved pages, redacted before saving.
 _TOKEN_VALUE = re.compile(
     r'(name="__RequestVerificationToken"[^>]*value=")[^"]*(")', re.IGNORECASE)
 _DIAGNOSTICS_NAME = re.compile(r"^\d{8}-\d{6}-.+\.(html|png)$")
@@ -251,9 +251,6 @@ class ClockAction:
             raise RuntimeError("no HTTP clock configured")
         return self._http_clock_fn()
 
-    def _before_perform(self):
-        """Last check before anything is sent (the legacy kill switch)."""
-
     def _capture(self):
         return SayCapture(self)
 
@@ -418,7 +415,6 @@ class ClockAction:
         only when HTTP recorded nothing. Holidays, location overrides and the
         schedule are decided before this, so they apply whichever way it is sent.
         Everything said during the run is passed to log_run with its outcome."""
-        self._before_perform()
         run = {"outcome": None, "fallback": False}
         capture = self._capture()
         try:

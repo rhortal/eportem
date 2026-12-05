@@ -4,7 +4,6 @@
 !requirements-service.txt
 !checkin/
 !fake_eportem/
-!utility/
 !skill/
 skill/checkin/defaults.json
 **/__pycache__

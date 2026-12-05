@@ -96,14 +96,15 @@ checkin/                  # new importable package (pyproject.toml)
   scheduler/              # planner, dispatcher, leader lock, verify-day job
   web/                    # FastAPI app: auth, UI routes, API routes, admin, templates, i18n
   ops/                    # metrics, Sentry, structured logging, heartbeat
-  cli.py                  # `checkin serve|migrate|create-admin|import-legacy|config|check-contract`
+  cli.py                  # `checkin serve|migrate|create-admin|config|check-contract` (import-legacy until D-031)
 fake_eportem/             # the test double for eportem.es (section 7)
-legacy/                   # today's scripts, kept working until cutover, then removed
+legacy/                   # today's scripts, kept working until cutover; removed 2026-12-05 (D-031)
 ```
 
 The scripts at the top of the repo (`main.py`, `eportem_action.py`, ...) become
 thin shims over `checkin.core` in phase 1, so cron on the owner's host keeps
-working from the same code until cutover.
+working from the same code until cutover. (They never moved into `legacy/`; they
+stayed at the root until step 6 of phase 8 removed them, 2026-12-05.)
 
 ### Data model (first cut)
 
@@ -615,6 +616,14 @@ hostname, logins) are in `docs/HANDOFF.md`, not here.
       (start by cron before the switch; lunch 13:32, back 14:28, stop 18:03 over
       HTTP), the day check ok. `main` fast-forwarded to this branch the same
       evening; the host now runs `main`. Next: two clean weeks, then step 6.
+- [x] Step 6, 2026-12-05 (D-031), three days early at the owner's request after
+      eleven clean days (every run recorded, every day check ok): the cron
+      scripts, their tests and docs, `import-legacy` and `shadow-report` removed
+      (tag `archive/cron-scripts`); the engine's tests that went through the
+      scripts ported to `checkin.core`; `check-contract --user` reads the account
+      from the database. On the host: the cron checkout, the commented crontab
+      lines and their backups removed (logs archived first), and the service
+      moved to a clone of its own.
 
 The owner picks their production values (public URL, port, proxy, email,
 error tracking, heartbeat) at this point, in their own `.env`.

@@ -1,6 +1,6 @@
-# The multi-user service (docs/refactor/PLAN.md), on top of the clock engine's
-# runtime requirements. Kept apart from requirements.txt, which run.sh installs
-# for the legacy cron scripts on the live host. Versions pinned 2026-11-18.
+# The service (web UI, API, scheduler, database), on top of the clock engine's
+# runtime requirements in requirements.txt. What the image installs. Versions
+# pinned 2026-11-18.
 -r requirements.txt
 
 alembic==1.20.1

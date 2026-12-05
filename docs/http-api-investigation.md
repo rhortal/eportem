@@ -1,5 +1,11 @@
 # Replacing Selenium with direct HTTP calls
 
+> **Historical record.** This log describes the cron set-up of November 2026. The
+> cron scripts it names (`run.sh`, `main.py`, `eportem_action.py`, `utility/`) were
+> removed on 2026-12-05 (D-031; tag `archive/cron-scripts`). The HTTP client now
+> lives in `checkin/core/clock_http.py` and the browser login in
+> `checkin/core/browser.py`; the service, not cron, runs them.
+
 Merged into `main` on 2026-11-16 (the work was done on the branch
 `http-clock-actions`). This document is the handoff: it holds everything
 needed to pick the work up in a new session, without the earlier conversation.

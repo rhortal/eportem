@@ -1,7 +1,7 @@
-# Pinned to the versions running on the production host (2026-11-16), so a
-# venv rebuild at cron time (see run.sh) installs known versions instead of
-# whatever is newest on PyPI. To upgrade: change the three top-level pins,
-# rebuild the venv, run the tests, then refresh the rest from `pip freeze`.
+# The clock engine's runtime requirements (checkin.core: HTTP, the browser
+# login, notifications), pinned. requirements-service.txt adds the service on
+# top. To upgrade: change the top-level pins, rebuild the venv (`make
+# clean-venv venv`), run `make check`, then refresh the rest from `pip freeze`.
 
 # Top-level
 python-dotenv==1.2.4

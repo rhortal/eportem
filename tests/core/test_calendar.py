@@ -8,7 +8,6 @@ from checkin.core.templates import (
     BUILTIN_TEMPLATES,
     DayTimes,
     TemplateError,
-    matching_builtin,
     parse_template,
     template_to_dict,
 )
@@ -46,15 +45,12 @@ class TestTemplates(unittest.TestCase):
             for d in t.days.values():
                 self.assertEqual(d.problems(), [], t.key)
 
-    def test_round_trip_and_matching_builtin(self):
+    def test_round_trip(self):
         data = template_to_dict(EUROPEAN)
         self.assertEqual(data["days"]["0"], {"start": "09:00", "stop": "18:00",
                                              "lunch_out": "13:30", "lunch_back": "14:30"})
         again = parse_template(data, key="mine", name="Mine")
         self.assertEqual(again.days, EUROPEAN.days)
-        self.assertIs(matching_builtin(again), EUROPEAN)
-        self.assertIsNone(matching_builtin(parse_template({"key": "k", "name": "n", "days": {
-            "0": {"start": "9:00", "stop": "17:00"}}})))
 
     def test_validation_lists_every_problem(self):
         with self.assertRaises(TemplateError) as cm:

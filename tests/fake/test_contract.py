@@ -13,7 +13,6 @@ from checkin.core.target import Target
 from fake_eportem import Account, FakeEportem, pages
 from fake_eportem.server import CAPTURED_IDS, CLOCK_PATH
 from fake_eportem.testing import RequestsLoginDriver, login_with
-from tests.test_http_clock import NOT_STARTED_HTML, PAUSED_HTML, WORKING_HTML
 
 OTHER_IDS = ActivityIds(office="7", home="8", lunch_pause="9")
 
@@ -21,6 +20,40 @@ OTHER_IDS = ActivityIds(office="7", home="8", lunch_pause="9")
 def attrs(buttons):
     return {(b.get("id"), b.get("name") or "", b.get("name2"), b.get("name3")) for b in buttons}
 
+
+
+# Dashboards captured from the real site (account data removed).
+WORKING_HTML = """
+<div id="buttonsRegBox"><ul class="dropdown-menu">
+<li><a id="_stpause" name="2" name2="P" name3="Comida" onclick="_doPostJor(this)">Comida</a></li>
+<li><a id="_stpause" name="3" name2="P" name3="Ausencia" onclick="_doPostJor(this)">Ausencia</a></li>
+<li><a id="_stini" name="1293" name2="W" name3="Trabajo en Casa" onclick="_doPostJor(this)">Casa</a></li>
+<li><a id="_ststop" name2="P" name3="Inicio Trabajo" onclick="_doPostJor(this)">Terminar</a></li>
+</ul></div>
+"""
+
+# The not-started dashboard as captured on 2026-11-16 18:30 (attributes only):
+# every activity, work or absence, is a _ststart entry.
+NOT_STARTED_HTML = """
+<div id="buttonsRegBox"><div class="btn-group">
+<button data-toggle="dropdown" onclick="myFunction1(event)">Iniciar</button>
+<ul>
+<li><a id="_ststart" name="1" name2="W" name3="Trabajo" onclick="_doPostJor(this)">Trabajo</a></li>
+<li><a id="_ststart" name="1293" name2="W" name3="Trabajo en Casa" onclick="_doPostJor(this)">Casa</a></li>
+<li><a id="_ststart" name="2" name2="P" name3="Comida" onclick="_doPostJor(this)">Comida</a></li>
+<li><a id="_ststart" name="3" name2="P" name3="Ausencia" onclick="_doPostJor(this)">Ausencia</a></li>
+<li><a id="_ststart" name="5916" name2="P" name3="Vacaciones" onclick="_doPostJor(this)">Vacaciones</a></li>
+</ul>
+</div></div>
+"""
+
+PAUSED_HTML = """
+<div id="buttonsRegBox">
+<a id="_stini" name="1" name2="W" name3="Trabajo" onclick="_doPostJor(this)">Oficina</a>
+<a id="_stini" name="1293" name2="W" name3="Trabajo en Casa" onclick="_doPostJor(this)">Casa</a>
+<a id="_ststop" name2="P" name3="Inicio Trabajo" onclick="_doPostJor(this)">Terminar</a>
+</div>
+"""
 
 class TestFakeFollowsTheCaptures(unittest.TestCase):
     """Every button in the real captures is in the fake's page for that state."""

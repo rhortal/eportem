@@ -9,7 +9,7 @@ description = "Automates clocking in and out on ePortem (Spanish working-time re
 readme = "README.md"
 requires-python = ">=3.13"
 license-files = ["LICENSE"]
-# Exact pins for deployment are in requirements.txt (what run.sh and CI install).
+# Exact pins are in requirements.txt and requirements-service.txt (what the image and CI install).
 dependencies = [
     "python-dotenv>=1.2",
     "requests>=2.32",
@@ -40,7 +40,7 @@ show_missing = false
 [tool.ruff]
 target-version = "py313"
 line-length = 120
-extend-exclude = ["venv", "capture", "diagnostics"]
+extend-exclude = ["venv", "diagnostics"]
 
 [tool.ruff.lint]
 # pyflakes, pycodestyle, bugbear, import order, pyupgrade, bandit (security)

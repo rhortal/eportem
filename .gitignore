@@ -128,7 +128,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-config/.env.bak
 
 # Spyder project settings
 .spyderproject
@@ -162,24 +161,12 @@ cython_debug/
 #.idea/
 
 .DS_Store
-location_override.txt
-holiday_override.txt
-business_trip_override.txt
 
 # Screenshots and HTML from failed runs (contain personal data)
 diagnostics/
 
-# Dashboard captures (utility/capture_dashboard.py) - contain account data
-capture/
-# Saved ePortem session cookies (utility/http_clock.py)
-config/.session_cookies.json
-
-# HTTP clock attempt log (logs/http_clock.log), capture log
-logs/
-
-# Lock held by run.sh while a run is in progress
-.run.lock
-venv.old.*/
+# Pages saved by `check-contract --save` (contain account data)
+contract-pages/
 
 # Personal names for tests/test_portability.py; never commit
 .portability-denylist

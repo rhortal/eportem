@@ -1,8 +1,8 @@
 """Telegram and Slack notifications, Slack status, and secret scrubbing.
 
 Every channel takes its credentials as arguments. Messages that name a setting
-use `labels`, so a caller can name its own settings (the legacy scripts pass
-their environment variable names; the service names its form fields).
+use `labels`, so a caller can name its own settings (the service names its
+form fields).
 """
 import re
 from abc import ABC, abstractmethod
