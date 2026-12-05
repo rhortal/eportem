@@ -7,7 +7,31 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 `docs/OPERATIONS.md`, the plan in
 `docs/refactor/PLAN.md`, the decisions in `docs/refactor/DECISIONS.md`.
 
-## Start here (2026-12-05, on the work Mac): bounds on everything that grows (D-030), live
+## Start here (2026-12-05, later, on the work Mac): cron removed (D-031), live
+
+- PLAN.md phase 8 step 6, done three days before the planned 8 December at the owner's
+  request (every run since the switch was recorded, no failed day checks). Repository
+  (`e938e2f`): the cron scripts, `utility/`, `config/`, `command/`, the cron-only tests,
+  `import-legacy`, `shadow-report` and the cron-format code in `checkin/core/schedule.py`
+  are gone; the tag `archive/cron-scripts` (pushed) keeps the last tree with them. The
+  browser-flow, notification and contract tests that leaned on cron files were ported to
+  `checkin` (`tests/core/`, `tests/fake/test_contract.py`); `check-contract --user` is
+  the contract check now. README rewritten from the top in service terms; CLAUDE.md,
+  D-031, PLAN.md, TODO.md updated. `make check` passes.
+- Host: CheckIn now runs from the standalone clone `/home/pi/Apps/checkin` (same Compose
+  project and volume; `.env` moved, `chmod 600`). Backup before the swap
+  `/data/backups/checkin-20261205-085552.db`; the new container took the scheduler lock at
+  09:58 CET, readyz 200. The crontab's ePortem lines are removed (backup
+  `/home/pi/crontab.bak-20261205-cron-cleanup`). `/home/pi/Apps/eportem` and
+  `/home/pi/Apps/eportem-refactor` are deleted, with the plaintext `config/.env` and the
+  cookies; the cron `logs/` are in `/home/pi/Backups/eportem-cron-logs-20261205.tar.gz`.
+  `docs/OPERATIONS.md` rewritten for this set-up (deploy is now `git pull --ff-only`).
+- No cron rollback exists any more: rolling back is an older commit plus a database
+  backup (OPERATIONS, "Backups and rollback").
+- Open: the privacy page change (below) is still not deployed. The host's own Chromium
+  packages are unused by CheckIn now; left installed.
+
+## Earlier (2026-12-05, on the work Mac): bounds on everything that grows (D-030), live
 
 - History by date range (at most 31 days, shortcuts, earlier/later), the same cap on
   `GET /api/v1/runs`, daily retention (`checkin/retention.py`, three new
@@ -27,8 +51,7 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 - The website's privacy page (en, es, ca) now states the retention periods and the
   security record (sign-ins, changes, session addresses; legitimate interest), dated
   5 December 2026. In `website/src` only: not deployed yet (`website/deploy.sh`).
-- Still stale, on purpose: the README's top Features list describes the cron scripts;
-  it gets rewritten with the cron clean-up (PLAN.md phase 8, step 6).
+- The README's top Features list, stale then, was rewritten with the cron clean-up.
 
 ## Earlier (2026-11-29, on the work Mac): old volumes deleted
 
