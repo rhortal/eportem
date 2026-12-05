@@ -674,8 +674,7 @@ error tracking, heartbeat) at this point, in their own `.env`.
       runs and day checks 10 years, audit 2 years, expired sessions, dead tokens.
 - [x] Clipped run logs, 1 MB request bodies, per-person row and token caps, text
       and password lengths, a bounded rate limiter.
-- [ ] The website's privacy page states these retention periods: in `website/src` since
-      2026-12-05; live with the next `website/deploy.sh`.
+- [x] The website's privacy page states these retention periods (live 2026-12-05).
 
 ## 9. Risks and open questions
 

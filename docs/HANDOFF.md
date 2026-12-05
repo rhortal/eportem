@@ -28,8 +28,14 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   `docs/OPERATIONS.md` rewritten for this set-up (deploy is now `git pull --ff-only`).
 - No cron rollback exists any more: rolling back is an older commit plus a database
   backup (OPERATIONS, "Backups and rollback").
-- Open: the privacy page change (below) is still not deployed. The host's own Chromium
-  packages are unused by CheckIn now; left installed.
+- Website deployed with the privacy page (en, es, ca: retention periods, security
+  record), Pages deployment `e21ea12a`, checked live. From the personal laptop, which
+  has no `website/deploy.env`: built with `website/build.py` and deployed with
+  `wrangler pages deploy` on its OAuth login (the personal account), with
+  `CLOUDFLARE_HORTALME_DNS_TOKEN` unset for the command.
+- Removed from `omv`: `chromium`, `chromium-common`, `chromium-driver`,
+  `python3-selenium` and their unused dependencies; nothing else on the host used them
+  (Gotenberg has its own). CheckIn healthy after, its container's Chromium starts.
 
 ## Earlier (2026-12-05, on the work Mac): bounds on everything that grows (D-030), live
 
@@ -50,7 +56,7 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   rebuilding.
 - The website's privacy page (en, es, ca) now states the retention periods and the
   security record (sign-ins, changes, session addresses; legitimate interest), dated
-  5 December 2026. In `website/src` only: not deployed yet (`website/deploy.sh`).
+  5 December 2026; deployed later the same day (above).
 - The README's top Features list, stale then, was rewritten with the cron clean-up.
 
 ## Earlier (2026-11-29, on the work Mac): old volumes deleted

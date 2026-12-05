@@ -99,9 +99,11 @@ The service uses the Chromium inside its Docker image (Debian's `chromium` and
 `chromium-driver`, version-matched), only to log in when the saved ePortem
 session has expired; clock actions go over HTTP (see
 `docs/http-api-investigation.md`). On 2026-12-05 the image had
-`156.0.8078.129`. The host's own `chromium`, `chromium-common` and
-`chromium-driver` packages (same version, no apt hold) were only for cron and
-are no longer used by CheckIn.
+`156.0.8078.129`. The host has no Chromium of its own since 2026-12-05:
+`chromium`, `chromium-common`, `chromium-driver` and `python3-selenium` (only
+ever for cron) were removed with their now-unused dependencies (GTK 3, ATK,
+dconf, icon themes). The Chromium processes still seen on the host belong to
+Paperless's Gotenberg container, which bundles its own.
 
 The `USER_AGENT` constant in `checkin/core/browser.py` names a Chrome major
 version. When Chromium's major version changes, `create_driver()` notices,
