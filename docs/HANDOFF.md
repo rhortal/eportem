@@ -7,7 +7,7 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 `docs/OPERATIONS.md`, the plan in
 `docs/refactor/PLAN.md`, the decisions in `docs/refactor/DECISIONS.md`.
 
-## Start here (2026-12-05, later, on the work Mac): cron removed (D-031), live
+## Start here (2026-12-05, later, on the personal laptop): cron removed (D-031), live
 
 - PLAN.md phase 8 step 6, done three days before the planned 8 December at the owner's
   request (every run since the switch was recorded, no failed day checks). Repository
@@ -37,7 +37,7 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   `python3-selenium` and their unused dependencies; nothing else on the host used them
   (Gotenberg has its own). CheckIn healthy after, its container's Chromium starts.
 
-## Earlier (2026-12-05, on the work Mac): bounds on everything that grows (D-030), live
+## Earlier (2026-12-05, on the personal laptop): bounds on everything that grows (D-030), live
 
 - History by date range (at most 31 days, shortcuts, earlier/later), the same cap on
   `GET /api/v1/runs`, daily retention (`checkin/retention.py`, three new
