@@ -15,13 +15,15 @@ from collections import deque
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 
 from checkin.db.models import ApiToken, AuditEvent, User, utcnow
 
 SCOPES = ("read", "write", "admin")
 TOKEN_PREFIX = "ept"  # noqa: S105 (a label, not a secret)
 MIN_PASSWORD_LENGTH = 10
+MAX_PASSWORD_LENGTH = 256  # longer input is refused before hashing (D-030)
+MAX_LIVE_TOKENS = 50       # unrevoked, unexpired tokens per person (D-030)
 
 _hasher = PasswordHasher()
 # Verifying against this when the user doesn't exist keeps the timing the same.
@@ -38,12 +40,16 @@ def hash_password(password):
 def password_problems(password):
     if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
         return [f"the password must have at least {MIN_PASSWORD_LENGTH} characters"]
+    if len(password) > MAX_PASSWORD_LENGTH:
+        return [f"the password must have at most {MAX_PASSWORD_LENGTH} characters"]
     return []
 
 
 def check_password(db, username, password):
     """The active User for these credentials, or None. Rehashes old hashes."""
-    user = db.scalar(select(User).where(User.username == username))
+    if len(password or "") > MAX_PASSWORD_LENGTH:
+        password = ""  # never a valid password; still verified, so the timing doesn't tell
+    user = db.scalar(select(User).where(User.username == (username or "")[:64]))
     stored = user.password_hash if user and user.password_hash else _DUMMY_HASH
     try:
         _hasher.verify(stored, password or "")
@@ -73,6 +79,12 @@ def create_token(db, user, name, scopes=("read",), expires_at=None):
         raise ValueError(f"scopes must be some of {', '.join(SCOPES)}")
     if "admin" in scopes and user.role != "admin":
         raise ValueError("only admins can create admin tokens")
+    now = utcnow()
+    live = db.scalar(select(func.count()).select_from(ApiToken).where(
+        ApiToken.user_id == user.id, ApiToken.revoked_at.is_(None),
+        or_(ApiToken.expires_at.is_(None), ApiToken.expires_at > now)))
+    if live >= MAX_LIVE_TOKENS:
+        raise ValueError(f"you have {MAX_LIVE_TOKENS} tokens already; revoke some first")
     prefix = secrets.token_hex(4)
     token = f"{TOKEN_PREFIX}_{prefix}_{secrets.token_urlsafe(32)}"
     row = ApiToken(user_id=user.id, name=name, prefix=prefix, token_hash=_digest(token),
@@ -107,20 +119,39 @@ def audit(db, user_id, actor, event, **detail):
 
 
 class RateLimiter:
-    """At most `limit` events per `window` seconds per key (in memory, per process)."""
+    """At most `limit` events per `window` seconds per key (in memory, per process).
 
-    def __init__(self, limit, window):
-        self.limit, self.window = limit, window
+    Keys come from the outside (addresses, typed usernames), so the table is
+    bounded: keys with no event inside the window are dropped, and past
+    `max_keys` the oldest keys go first (D-030)."""
+
+    def __init__(self, limit, window, max_keys=10_000):
+        self.limit, self.window, self.max_keys = limit, window, max_keys
         self._events = {}
         self._lock = threading.Lock()
+        self._swept = None
+
+    def _trim(self, q, now):
+        while q and now - q[0] > self.window:
+            q.popleft()
+
+    def _sweep(self, now):
+        """Drop idle keys at most once per window, and the oldest keys when full."""
+        if self._swept is None or now - self._swept >= self.window or len(self._events) >= self.max_keys:
+            for key in [k for k, q in self._events.items() if not q or now - q[-1] > self.window]:
+                del self._events[key]
+            self._swept = now
+        while len(self._events) >= self.max_keys:
+            del self._events[next(iter(self._events))]
 
     def hit(self, key, now=None):
         """Count an event; False when the key is over its limit."""
         now = time.monotonic() if now is None else now
         with self._lock:
+            if key not in self._events:
+                self._sweep(now)
             q = self._events.setdefault(key, deque())
-            while q and now - q[0] > self.window:
-                q.popleft()
+            self._trim(q, now)
             if len(q) >= self.limit:
                 return False
             q.append(now)
@@ -129,10 +160,14 @@ class RateLimiter:
     def blocked(self, key, now=None):
         now = time.monotonic() if now is None else now
         with self._lock:
-            q = self._events.get(key, deque())
-            while q and now - q[0] > self.window:
-                q.popleft()
+            q = self._events.get(key)
+            if q is None:
+                return False
+            self._trim(q, now)
             return len(q) >= self.limit
+
+    def __len__(self):
+        return len(self._events)
 
     def reset(self, key):
         with self._lock:

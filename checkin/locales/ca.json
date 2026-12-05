@@ -195,5 +195,18 @@
  "used {when}": "usat {when}",
  "never used": "sense fer servir",
  "API documentation:": "Documentació de l'API:",
- "agent_prompt": "Configura CheckIn per a mi. Instal·la la seva skill amb\ncurl -fsSL {base}/install.sh | sh\n(si no ets Claude Code, afegeix: -s -- --dir LA_TEVA_CARPETA_DE_SKILLS). Després llegeix el SKILL.md de la skill i connecta'm amb\npython3 ~/.claude/skills/checkin/scripts/checkin.py login\n(aquesta carpeta, o on l'hagis instal·lat). Mostra'm l'enllaç i el codi que imprimeix, espera mentre l'aprovo amb\nlogin --wait, i després executa status i digues-me el pla d'avui. No em demanis mai una contrasenya."
+ "agent_prompt": "Configura CheckIn per a mi. Instal·la la seva skill amb\ncurl -fsSL {base}/install.sh | sh\n(si no ets Claude Code, afegeix: -s -- --dir LA_TEVA_CARPETA_DE_SKILLS). Després llegeix el SKILL.md de la skill i connecta'm amb\npython3 ~/.claude/skills/checkin/scripts/checkin.py login\n(aquesta carpeta, o on l'hagis instal·lat). Mostra'm l'enllaç i el codi que imprimeix, espera mentre l'aprovo amb\nlogin --wait, i després executa status i digues-me el pla d'avui. No em demanis mai una contrasenya.",
+ "Show": "Mostra",
+ "Earlier": "Anteriors",
+ "Later": "Posteriors",
+ "Last 7 days": "Últims 7 dies",
+ "Last week": "La setmana passada",
+ "Last 30 days": "Últims 30 dies",
+ "This month": "Aquest mes",
+ "Last month": "El mes passat",
+ "At most {days} days at a time.": "Com a màxim {days} dies alhora.",
+ "That range is longer than {days} days: showing its last {days} days.": "Aquest període té més de {days} dies: se'n mostren els últims {days} dies.",
+ "Nothing in these days.": "Res en aquests dies.",
+ "History is kept for {runs} days, and each run's full log for {logs} days.": "L'historial es guarda {runs} dies, i el registre complet de cada execució, {logs} dies.",
+ "This run's log is no longer kept.": "El registre d'aquesta execució ja no es guarda."
 }

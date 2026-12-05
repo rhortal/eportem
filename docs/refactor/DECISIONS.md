@@ -453,3 +453,40 @@ has one `LANGUAGES` list that makes the language switcher (`{{LANG_LINKS}}`), th
 page and picture in every language. The Catalan terms say the Spanish version
 prevails if they differ. Still English only: notifications and alerts, emails, API
 error messages and the CLI (TODO).
+
+**D-030: Everything that grows has a bound: history ranges, retention, sizes and counts** (Accepted, 2026-12-05, owner's request)
+
+The history page read a fixed 30 days and nothing older could be seen, while
+`GET /api/v1/runs` read any range asked for, and nothing was ever deleted: run
+logs, runs, end-of-day checks, the audit log, expired sessions and dead tokens
+grew forever. (1) **History by range:** the page takes `from` and `to` and shows
+at most 31 days (`service.MAX_RANGE_DAYS`); 31 and not 30 so a calendar month fits
+in one view. Shortcuts (last 7 days, this week, last week from Monday, last 30
+days, this month, last month) are plain links; earlier/later step by the range's
+own length. A longer range is cut to its last 31 days with a notice; a reversed
+one is swapped; nonsense falls back to the last 30 days. The API refuses (422)
+more than 31 days, so agents ask month by month. Chosen over offset pagination:
+dates are what people ask about, and a date range uses the existing index.
+(2) **Retention** (`checkin/retention.py`), run by the scheduler at most once a
+day, never stopping a tick if it fails: run log text after
+`CHECKIN_KEEP_RUN_LOGS_DAYS` (90; the run keeps status and error, and the log
+page says the log is no longer kept), runs and day checks after
+`CHECKIN_KEEP_RUNS_DAYS` (3650: the owner wants history back to each person's
+first day; a run row is a few hundred bytes, so ten years of four a day is a
+few MB), audit after `CHECKIN_KEEP_AUDIT_DAYS` (730), expired web sessions at
+once (before, only a logout or a later visit with the cookie removed them),
+revoked or expired tokens after 30 days, device grants a day after expiry.
+(3) **Sizes:** a run stores at most 64,000 characters of log and 2,000 of
+error or outcome, keeping the start and the end; request bodies over 1 MB get 413
+through FastAPI's own `max_body_size` (it counts chunked bodies too);
+free texts have maximum lengths checked in `checkin.service` (SQLite doesn't
+enforce `String(n)`); passwords are at most 256 characters, and longer ones at
+sign-in are checked as empty, so argon2 never hashes megabytes and the timing
+doesn't change. (4) **Counts per person** (`service.LIMITS`, 409 past them):
+1,000 day changes, 300 local holidays, 200 periods, 50 own templates, 10
+channels, and 50 live tokens (`auth.MAX_LIVE_TOKENS`; a device sign-in past it is
+denied). Far above real use; they stop a runaway script or stolen token from
+filling the database. (5) **The rate limiter's memory:** its keys include typed
+usernames, so it dropped nothing and could grow without end; it now forgets keys
+with no event inside the window and holds at most 10,000 keys, oldest first.
+No migration: no table changed.

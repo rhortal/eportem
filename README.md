@@ -504,6 +504,17 @@ template, home days, notifications.
   To restore, stop the service and put a backup back as `/data/checkin.db`. (Installs from before the rename keep
   using `/data/eportem.db` while no `checkin.db` exists; old `EPORTEM_*` settings
   still work and log a warning naming the new one.)
+- **What is kept:** once a day the scheduler deletes what is past its retention:
+  each run's full log after `CHECKIN_KEEP_RUN_LOGS_DAYS` (90; the run keeps its
+  status and error), runs and end-of-day checks after `CHECKIN_KEEP_RUNS_DAYS`
+  (3650: ten years, so history goes back to each person's first day), the audit log after `CHECKIN_KEEP_AUDIT_DAYS` (730), expired web sessions,
+  and tokens 30 days after they were revoked or expired. A run stores at most
+  64,000 characters of log (the start and the end; the middle is cut).
+- **Limits:** history is read at most 31 days at a time, in the web UI and in
+  `GET /api/v1/runs` (422 beyond that); request bodies over 1 MB get 413; each
+  person can keep up to 1,000 day changes, 300 local holidays, 200 periods, 50 own
+  templates, 10 notification channels and 50 live API tokens (409 past that); free
+  texts have maximum lengths (422), and passwords at most 256 characters.
 - **Upgrades:** `git pull && docker compose build && docker compose up -d`; the
   database is migrated on start.
 - **Sizing:** the image is about 1.4 GB (it includes Chromium). Chromium only
@@ -551,7 +562,7 @@ The multi-user service (`docs/refactor/PLAN.md`) is configured only through thes
 install-specific is in the code or the image. Set them as environment variables,
 or in a TOML file named by `CHECKIN_CONFIG_FILE` (keys in lower case, without the
 prefix). Secrets can also be read from a file with `CHECKIN_<NAME>_FILE`.
-`.env.example` lists them all. `python -m checkin migrate` creates the database, and `python -m checkin import-legacy --user NAME --dry-run` shows what moving this checkout's cron set-up into it would do (drop `--dry-run` to do it). `python -m checkin scheduler` runs the scheduler in the foreground (set `CHECKIN_DRY_RUN=true` to plan and log without sending anything). `python -m checkin serve` runs the web app, the JSON API (`/api/v1`, documented at `/api/docs`) and the scheduler together; create the first admin with `python -m checkin create-admin NAME` (or `CHECKIN_ADMIN_USERNAME`/`CHECKIN_ADMIN_PASSWORD`) and an API token with `python -m checkin create-token NAME --scopes read,write`. The web UI (English, Spanish and Catalan; see Languages below) shows this week and next, where one tap switches a day between home and office; the schedule (built-in templates such as European 9–18, Spanish 9–18 with lunch 14:30–15:30, short Friday, summer hours; or your own week), home days, public holidays by region and periods; a calendar for time off, business trips and one-off changes; notifications; history; your random offset; API tokens; and admin pages. Check the settings with `python -m checkin config check`,
+`.env.example` lists them all. `python -m checkin migrate` creates the database, and `python -m checkin import-legacy --user NAME --dry-run` shows what moving this checkout's cron set-up into it would do (drop `--dry-run` to do it). `python -m checkin scheduler` runs the scheduler in the foreground (set `CHECKIN_DRY_RUN=true` to plan and log without sending anything). `python -m checkin serve` runs the web app, the JSON API (`/api/v1`, documented at `/api/docs`) and the scheduler together; create the first admin with `python -m checkin create-admin NAME` (or `CHECKIN_ADMIN_USERNAME`/`CHECKIN_ADMIN_PASSWORD`) and an API token with `python -m checkin create-token NAME --scopes read,write`. The web UI (English, Spanish and Catalan; see Languages below) shows this week and next, where one tap switches a day between home and office; the schedule (built-in templates such as European 9–18, Spanish 9–18 with lunch 14:30–15:30, short Friday, summer hours; or your own week), home days, public holidays by region and periods; a calendar for time off, business trips and one-off changes; notifications; history (any range of up to 31 days, with shortcuts for the last 7 or 30 days, this or last week and this or last month, and earlier/later links); your random offset; API tokens; and admin pages. Check the settings with `python -m checkin config check`,
 and see what is in effect with `python -m checkin config show`. The table is
 generated from `checkin/settings.py` by `python -m checkin config docs`.
 
@@ -570,6 +581,9 @@ generated from `checkin/settings.py` by `python -m checkin config docs`.
 | `CHECKIN_DATABASE_URL` |  | SQLAlchemy URL. Default: SQLite in the data dir. Postgres (postgresql+psycopg://...) is needed for more than one replica. |
 | `CHECKIN_SECRET_KEY` |  | Required. Encrypts stored credentials and tokens (a Fernet key: `python -m checkin config new-key`). Losing it means everyone re-enters their credentials. Secret: also `_FILE`. |
 | `CHECKIN_OLD_SECRET_KEYS` |  | Previous secret keys, still accepted for reading while rotating (comma-separated). Secret: also `_FILE`. |
+| `CHECKIN_KEEP_RUN_LOGS_DAYS` | `90` | Days to keep each run's full log text. Older runs keep their status and error, without the log. |
+| `CHECKIN_KEEP_RUNS_DAYS` | `3650` | Days to keep runs (history) and end-of-day checks. The default, 10 years, keeps everyone's history from their first day. |
+| `CHECKIN_KEEP_AUDIT_DAYS` | `730` | Days to keep the audit log. |
 | **Target site** | | |
 | `CHECKIN_TARGET_URL` | `https://eportem.es` | The ePortem site to automate. Point it at the fake ePortem for trying things out. |
 | `CHECKIN_BROWSER_USER_AGENT` |  | Override the browser's User-Agent. Default: a desktop Chrome matching the installed version. |

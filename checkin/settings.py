@@ -77,6 +77,12 @@ class Settings(BaseSettings):
                                "their credentials.")
     old_secret_keys: list[SecretStr] = _f([], "Storage", "Previous secret keys, still accepted for "
                                           "reading while rotating (comma-separated).")
+    keep_run_logs_days: int = _f(90, "Storage", "Days to keep each run's full log text. Older runs keep "
+                                 "their status and error, without the log.", ge=7, le=3650)
+    keep_runs_days: int = _f(3650, "Storage", "Days to keep runs (history) and end-of-day checks. The "
+                             "default, 10 years, keeps everyone's history from their first day.",
+                             ge=31, le=3650)
+    keep_audit_days: int = _f(730, "Storage", "Days to keep the audit log.", ge=31, le=3650)
 
     # --- Target site
     target_url: str = _f("https://eportem.es", "Target site", "The ePortem site to automate. Point it at "

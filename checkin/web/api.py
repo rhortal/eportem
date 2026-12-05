@@ -270,6 +270,8 @@ def test_channel(request: Request, row_id: int, who: Caller = Depends(WRITE), db
 @router.get("/runs")
 def runs(start: datetime.date | None = Query(None, alias="from"), end: datetime.date | None = Query(None, alias="to"),
          who: Caller = Depends(READ), db=Depends(get_db)):
+    """Runs from `from` to `to` (both included; default the last 7 days), at most
+    31 days at a time: ask again for older ones."""
     today = local_today(who.user)
     return service.list_runs(db, who.user, start or today - datetime.timedelta(days=7), end or today)
 

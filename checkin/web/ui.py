@@ -6,7 +6,7 @@ import calendar as calendar_module
 import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select
@@ -429,18 +429,47 @@ def test_channel(request: Request, row_id: int, user=Depends(ui_user), db=Depend
 
 
 # --- history ---------------------------------------------------------------------------------
+def _day(value):
+    try:
+        return datetime.date.fromisoformat(value) if value else None
+    except ValueError:
+        return None
+
+
 @router.get("/history", response_class=HTMLResponse)
-def history(request: Request, user=Depends(ui_user), db=Depends(get_db)):
+def history(request: Request, start: str = Query("", alias="from"), end: str = Query("", alias="to"),
+            user=Depends(ui_user), db=Depends(get_db)):
+    """Runs for a range of days, at most service.MAX_RANGE_DAYS at a time (D-030).
+    No range, or a wrong one: the last 30 days."""
     today = local_today(user)
-    runs = db.scalars(select(PlannedRun).where(PlannedRun.user_id == user.id,
-                                               PlannedRun.date >= today - datetime.timedelta(days=30))
+    ranges = service.history_ranges(today)
+    first, last = _day(start), _day(end)
+    if first is None and last is None:
+        first, last = ranges[3][1], ranges[3][2]  # last 30 days
+    first, last = first or last, last or first
+    first, last = min(first, last), max(first, last)
+    clipped = (last - first).days + 1 > service.MAX_RANGE_DAYS
+    if clipped:
+        first = last - datetime.timedelta(days=service.MAX_RANGE_DAYS - 1)
+    runs = db.scalars(select(PlannedRun).where(PlannedRun.user_id == user.id, PlannedRun.date >= first,
+                                               PlannedRun.date <= last)
                       .order_by(PlannedRun.date.desc(), PlannedRun.target_minute)).all()
-    return page(request, "history.html", user, runs=runs)
+    span = datetime.timedelta(days=(last - first).days + 1)
+    one = datetime.timedelta(days=1)
+    settings = _state(request).settings
+    return page(request, "history.html", user, runs=runs, first=first, last=last, today=today, clipped=clipped,
+                ranges=ranges, earlier=(first - span, first - one),
+                later=(last + one, last + span) if last < today else None,
+                max_days=service.MAX_RANGE_DAYS, keep_runs_days=settings.keep_runs_days,
+                keep_run_logs_days=settings.keep_run_logs_days)
 
 
 @router.get("/history/{run_id}", response_class=HTMLResponse)
 def run_log(request: Request, run_id: int, user=Depends(ui_user), db=Depends(get_db)):
-    return page(request, "log.html", user, log=service.run_log(db, user, run_id))
+    log = service.run_log(db, user, run_id)
+    keep = datetime.timedelta(days=_state(request).settings.keep_run_logs_days)
+    pruned = log["outcome"] is None and datetime.date.fromisoformat(log["run"]["date"]) < local_today(user) - keep
+    return page(request, "log.html", user, log=log, pruned=pruned)
 
 
 # --- tokens and profile --------------------------------------------------------------------------

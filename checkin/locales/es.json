@@ -195,5 +195,18 @@
  "used {when}": "usado {when}",
  "never used": "sin usar",
  "API documentation:": "Documentación de la API:",
- "agent_prompt": "Configura CheckIn para mí. Instala su skill con\ncurl -fsSL {base}/install.sh | sh\n(si no eres Claude Code, añade: -s -- --dir TU_CARPETA_DE_SKILLS). Luego lee el SKILL.md de la skill y conéctame con\npython3 ~/.claude/skills/checkin/scripts/checkin.py login\n(esa carpeta, o donde la hayas instalado). Enséñame el enlace y el código que muestra, espera mientras lo apruebo con\nlogin --wait, y después ejecuta status y dime el plan de hoy. Nunca me pidas una contraseña."
+ "agent_prompt": "Configura CheckIn para mí. Instala su skill con\ncurl -fsSL {base}/install.sh | sh\n(si no eres Claude Code, añade: -s -- --dir TU_CARPETA_DE_SKILLS). Luego lee el SKILL.md de la skill y conéctame con\npython3 ~/.claude/skills/checkin/scripts/checkin.py login\n(esa carpeta, o donde la hayas instalado). Enséñame el enlace y el código que muestra, espera mientras lo apruebo con\nlogin --wait, y después ejecuta status y dime el plan de hoy. Nunca me pidas una contraseña.",
+ "Show": "Mostrar",
+ "Earlier": "Anteriores",
+ "Later": "Posteriores",
+ "Last 7 days": "Últimos 7 días",
+ "Last week": "La semana pasada",
+ "Last 30 days": "Últimos 30 días",
+ "This month": "Este mes",
+ "Last month": "El mes pasado",
+ "At most {days} days at a time.": "Como máximo {days} días a la vez.",
+ "That range is longer than {days} days: showing its last {days} days.": "Ese periodo tiene más de {days} días: se muestran sus últimos {days} días.",
+ "Nothing in these days.": "Nada en estos días.",
+ "History is kept for {runs} days, and each run's full log for {logs} days.": "El historial se guarda {runs} días, y el registro completo de cada ejecución, {logs} días.",
+ "This run's log is no longer kept.": "El registro de esta ejecución ya no se guarda."
 }

@@ -125,8 +125,12 @@ def poll(db, device_code, now=None):
     user = db.get(User, row.user_id)
     if user is None or user.status != "active":
         raise DeviceError("access_denied", "the account is not active")
-    token_row, token = auth.create_token(db, user, f"Agent: {row.client_name}"[:100], row.granted_scopes.split(","),
-                                         now + datetime.timedelta(days=TOKEN_DAYS))
+    try:
+        token_row, token = auth.create_token(db, user, f"Agent: {row.client_name}"[:100],
+                                             row.granted_scopes.split(","), now + datetime.timedelta(days=TOKEN_DAYS))
+    except ValueError as e:  # too many tokens already
+        row.status = "denied"
+        raise DeviceError("access_denied", str(e)) from None
     row.status, row.token_id = "issued", token_row.id
     auth.audit(db, user.id, f"{user.username} (device)", "token.create", prefix=token_row.prefix,
                scopes=token_row.scopes, client=row.client_name)

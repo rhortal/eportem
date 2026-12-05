@@ -42,7 +42,8 @@ whom you are signed in, without calling the server.
   (with the random offset, local time). Answer "when do I clock out?" with `at`.
 - `get /calendar from=YYYY-MM-DD days=14` (1 to 62 days): what will happen each day
   and why (`reason`: workday, weekend, public holiday, time off...), home or office.
-- `get /runs from=YYYY-MM-DD to=YYYY-MM-DD`: clock events and their status
+- `get /runs from=YYYY-MM-DD to=YYYY-MM-DD` (at most 31 days per call; ask month
+  by month for longer): clock events and their status
   (`recorded` went through; `failed`, `not_recorded` or `unknown` need a look);
   `get /runs/ID/log` for the log of one.
 - `get /days` (changes to single days), `get /schedule`, `get /templates`,

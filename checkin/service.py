@@ -36,6 +36,18 @@ from checkin.i18n import LANGUAGES
 CHANNEL_FIELDS = {"telegram": ("token", "chat_id"), "slack": ("webhook_url", "bot_token", "user_token", "channel")}
 SECRET_CHANNEL_FIELDS = {"token", "webhook_url", "bot_token", "user_token"}
 
+# Run history is read at most this many days at a time (D-030): a calendar
+# month fits, and no request can read years of rows at once.
+MAX_RANGE_DAYS = 31
+
+# How many rows of each kind one person can keep (D-030). Far above real use;
+# they stop a script or a stolen token from filling the database.
+LIMITS = {"period": 200, "day_change": 1000, "local_holiday": 300, "template": 50, "channel": 10}
+
+# Longest text accepted for each free-text field (SQLite doesn't enforce String(n)).
+MAX_TEXT = {"label": 100, "note": 200, "name": 100, "description": 1000, "key": 64, "email": 254,
+            "username": 100, "password": 256, "activity_id": 32, "channel_setting": 500}
+
 
 class ServiceError(Exception):
     def __init__(self, problems, status=422):
@@ -47,6 +59,34 @@ class ServiceError(Exception):
 class NotFound(ServiceError):
     def __init__(self, what):
         super().__init__(f"{what} not found", 404)
+
+
+def _text_problems(data, fields):
+    """Problems for fields in `data` that are not text or are too long.
+    `fields` maps each field name to its MAX_TEXT kind."""
+    problems = []
+    for field, kind in fields.items():
+        value = data.get(field)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            problems.append(f"{field} must be text")
+        elif len(value) > MAX_TEXT[kind]:
+            problems.append(f"{field} is too long (at most {MAX_TEXT[kind]} characters)")
+    return problems
+
+
+def _check_text(data, fields):
+    problems = _text_problems(data, fields)
+    if problems:
+        raise ServiceError(problems)
+
+
+def _check_limit(db, model, user, what):
+    """Refuse a new row when the person already has LIMITS[what] of them."""
+    count = db.scalar(select(func.count()).select_from(model).where(model.user_id == user.id))
+    if count >= LIMITS[what]:
+        raise ServiceError(f"you can have at most {LIMITS[what]} of these; delete some first", 409)
 
 
 def _date(value, name):
@@ -84,6 +124,7 @@ def update_profile(db, settings, user, actor, data):
     problems += jitter_problems(before, after, settings.window_minutes)
     if "paused" in data and not isinstance(data["paused"], bool):
         problems.append("paused must be true or false")
+    problems += _text_problems(data, {"email": "email"})
     if problems:
         raise ServiceError(problems)
     for k, v in data.items():
@@ -112,6 +153,7 @@ def create_user(db, settings, actor, username, password=None, email=None, role="
         problems.append("that username is taken")
     if password is not None:
         problems += auth.password_problems(password)
+    problems += _text_problems({"username": username, "email": email}, {"username": "key", "email": "email"})
     if problems:
         raise ServiceError(problems)
     user = new_user(settings, username, email=email, role=role, status="active",
@@ -149,6 +191,8 @@ def account_view(account):
 
 
 def set_account(db, box, user, actor, data):
+    _check_text(data, {"username": "username", "password": "password", "office_activity_id": "activity_id",
+                       "home_activity_id": "activity_id", "lunch_pause_id": "activity_id"})
     account = db.get(EportemAccount, user.id)
     if account is None and not (data.get("username") and data.get("password")):
         raise ServiceError("username and password are required the first time")
@@ -274,13 +318,16 @@ def list_templates(db, user):
 def save_template(db, user, actor, key, data):
     if key in BUILTIN_TEMPLATES:
         raise ServiceError("built-in templates can't be changed; save a copy under another key")
+    _check_text({**data, "key": key}, {"key": "key", "name": "name", "description": "description"})
     try:
         template = parse_template({**data, "key": key})
     except TemplateError as e:
         raise ServiceError(e.problems) from None
     row = db.scalar(select(ScheduleTemplate).where(ScheduleTemplate.user_id == user.id,
                                                    ScheduleTemplate.key == key))
-    row = row or ScheduleTemplate(user_id=user.id, key=key)
+    if row is None:
+        _check_limit(db, ScheduleTemplate, user, "template")
+        row = ScheduleTemplate(user_id=user.id, key=key)
     row.name, row.description = template.name, template.description
     row.days = template_to_dict(template)["days"]
     db.add(row)
@@ -357,6 +404,8 @@ CHANGE_FIELDS = ("kind", "start_date", "end_date", "location", "times", "note")
 def add_period(db, user, actor, data):
     if data.get("template_key") not in templates_for(db, user.id):
         raise ServiceError(f"unknown template {data.get('template_key')!r}")
+    _check_text(data, {"label": "label"})
+    _check_limit(db, SchedulePeriod, user, "period")
     start, end = _date(data.get("start_date"), "start_date"), _date(data.get("end_date"), "end_date")
     if not data.get("yearly") and end < start:
         raise ServiceError("end_date is before start_date")
@@ -388,8 +437,10 @@ def add_change(db, user, actor, data):
             parse_template({"key": "x", "name": "x", "days": {"0": times}})
         except TemplateError as e:
             problems += [p.replace('days["0"]', "times") for p in e.problems]
+    problems += _text_problems(data, {"note": "note"})
     if problems:
         raise ServiceError(problems)
+    _check_limit(db, DayChangeRow, user, "day_change")
     row = DayChangeRow(user_id=user.id, kind=kind, start_date=start, end_date=end, location=location,
                        times=times if kind == "times" else None, note=data.get("note", ""))
     db.add(row)
@@ -408,8 +459,10 @@ def delete_owned(db, user, actor, model, row_id, what):
 
 def add_local_holiday(db, user, actor, data):
     date = _date(data.get("date"), "date")
+    _check_text(data, {"name": "name"})
     if db.scalar(select(LocalHoliday.id).where(LocalHoliday.user_id == user.id, LocalHoliday.date == date)):
         raise ServiceError("there is already a local holiday on that date", 409)
+    _check_limit(db, LocalHoliday, user, "local_holiday")
     row = LocalHoliday(user_id=user.id, date=date, name=data.get("name") or "Local holiday")
     db.add(row)
     db.flush()
@@ -472,6 +525,7 @@ def save_channel(db, box, user, actor, data, row=None):
     for k, v in (data.get("config") or {}).items():
         if k not in CHANNEL_FIELDS[kind]:
             raise ServiceError(f"unknown {kind} setting {k!r}")
+        _check_text({k: v}, {k: "channel_setting"})
         cfg[k] = v or None
     if kind == "telegram" and not (cfg.get("token") and cfg.get("chat_id")):
         raise ServiceError("Telegram needs token and chat_id")
@@ -479,7 +533,9 @@ def save_channel(db, box, user, actor, data, row=None):
         raise ServiceError("Slack needs webhook_url, bot_token or user_token")
     if data.get("slack_status") and not cfg.get("user_token"):
         raise ServiceError("the Slack status needs user_token")
-    row = row or NotificationChannelRow(user_id=user.id, kind=kind)
+    if row is None:
+        _check_limit(db, NotificationChannelRow, user, "channel")
+        row = NotificationChannelRow(user_id=user.id, kind=kind)
     row.config_enc = box.encrypt_json(cfg)
     for flag in ("notify", "alerts", "slack_status"):
         if flag in data:
@@ -512,7 +568,29 @@ def run_view(run, timezone=None):
     return out
 
 
+def check_range(start, end):
+    """Refuse a reversed range or one longer than MAX_RANGE_DAYS."""
+    if end < start:
+        raise ServiceError("'to' is before 'from'")
+    if (end - start).days + 1 > MAX_RANGE_DAYS:
+        raise ServiceError(f"at most {MAX_RANGE_DAYS} days at a time")
+
+
+def history_ranges(today):
+    """The history page's shortcuts: (id, first day, last day), weeks from Monday."""
+    monday = today - datetime.timedelta(days=today.weekday())
+    first = today.replace(day=1)
+    last_month_end = first - datetime.timedelta(days=1)
+    return [("Last 7 days", today - datetime.timedelta(days=6), today),
+            ("This week", monday, today),
+            ("Last week", monday - datetime.timedelta(days=7), monday - datetime.timedelta(days=1)),
+            ("Last 30 days", today - datetime.timedelta(days=29), today),
+            ("This month", first, today),
+            ("Last month", last_month_end.replace(day=1), last_month_end)]
+
+
 def list_runs(db, user, start, end):
+    check_range(start, end)
     rows = db.scalars(select(PlannedRun).where(PlannedRun.user_id == user.id, PlannedRun.date >= start,
                                                PlannedRun.date <= end).order_by(PlannedRun.planned_at))
     return [run_view(r, user.timezone) for r in rows]

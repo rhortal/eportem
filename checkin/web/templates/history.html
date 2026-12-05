@@ -1,10 +1,26 @@
 {% extends "base.html" %}
 {% block main %}
 <h1>{{ t("History") }}</h1>
+<p class="row">{% for label, a, b in ranges %}
+  {% if a == first and b == last %}<strong>{{ t(label) }}</strong>{% else %}<a href="/history?from={{ a }}&amp;to={{ b }}">{{ t(label) }}</a>{% endif %}
+{% endfor %}</p>
+<form class="row" method="get" action="/history">
+  <div><label for="from">{{ t("From") }}</label><input type="date" id="from" name="from" value="{{ first }}"></div>
+  <div><label for="to">{{ t("To") }}</label><input type="date" id="to" name="to" value="{{ last }}"></div>
+  <button type="submit">{{ t("Show") }}</button>
+</form>
+<p class="muted">{{ t("At most {days} days at a time.", days=max_days) }}</p>
+{% if clipped %}<div class="notice">{{ t("That range is longer than {days} days: showing its last {days} days.", days=max_days) }}</div>{% endif %}
+<div class="row" style="justify-content:space-between">
+  <a href="/history?from={{ earlier[0] }}&amp;to={{ earlier[1] }}">‹ {{ t("Earlier") }}</a>
+  <strong>{{ first }} – {{ last }}</strong>
+  {% if later %}<a href="/history?from={{ later[0] }}&amp;to={{ later[1] }}">{{ t("Later") }} ›</a>{% else %}<span></span>{% endif %}
+</div>
 <div class="card"><table>
 {% for r in runs %}<tr><td>{{ r.date }}</td><td>{{ format_minutes(r.target_minute) }}</td><td>{{ t(r.action) }}</td>
 <td>{{ t(r.location) }}</td><td class="status-{{ r.status }}">{{ t(r.status) }}{% if r.via %} ({{ r.via }}){% endif %}</td>
 <td>{% if r.status != "planned" %}<a href="/history/{{ r.id }}">{{ t("Log") }}</a>{% endif %}</td></tr>
-{% else %}<tr><td class="muted">—</td></tr>{% endfor %}
+{% else %}<tr><td class="muted">{{ t("Nothing in these days.") }}</td></tr>{% endfor %}
 </table></div>
+<p class="muted">{{ t("History is kept for {runs} days, and each run's full log for {logs} days.", runs=keep_runs_days, logs=keep_run_logs_days) }}</p>
 {% endblock %}

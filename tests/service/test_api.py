@@ -127,7 +127,7 @@ class TestIsolation(ApiCase):
                 self.assertEqual(r.status_code, 404, r.text)
         self.assertEqual(self.call("GET", "/channels", self.bob_token).json(), [])
         self.assertEqual(self.call("GET", "/days", self.bob_token).json(), [])
-        self.assertEqual(self.call("GET", "/runs?from=2026-09-01&to=2026-11-30", self.bob_token).json(), [])
+        self.assertEqual(self.call("GET", "/runs?from=2026-09-20&to=2026-10-20", self.bob_token).json(), [])
         self.assertNotIn("mine", [t["key"] for t in self.call("GET", "/templates", self.bob_token).json()])
 
 

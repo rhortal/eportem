@@ -17,6 +17,7 @@ from checkin.service import ServiceError
 from checkin.web import sessions
 
 BAD_TOKEN_LIMIT = (30, 60)  # bad tokens per client address per minute
+MAX_BODY_BYTES = 1024 * 1024  # largest request body accepted, else 413 (D-030); real forms are a few KB
 
 
 class AppState:
@@ -134,7 +135,8 @@ def create_app(settings, sessionmaker=None, engine=None, scheduler=None, start_s
             thread.join(timeout=30)
 
     app = FastAPI(title="CheckIn", version="2.0.0", root_path=settings.root_path, lifespan=lifespan,
-                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
+                  docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None,
+                  max_body_size=MAX_BODY_BYTES)
     app.state.checkin = AppState(settings, sessionmaker, box, engine, scheduler)
 
     csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "

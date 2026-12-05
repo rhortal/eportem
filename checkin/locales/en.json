@@ -195,5 +195,18 @@
  "used {when}": "used {when}",
  "never used": "never used",
  "API documentation:": "API documentation:",
- "agent_prompt": "Set up CheckIn for me. Install its skill with\ncurl -fsSL {base}/install.sh | sh\n(if you aren't Claude Code, add: -s -- --dir YOUR_SKILLS_FOLDER). Then read the skill's SKILL.md and sign me in with\npython3 ~/.claude/skills/checkin/scripts/checkin.py login\n(that folder, or wherever you installed it). Show me the link and the code it prints, wait while I approve with\nlogin --wait, then run status and tell me today's plan. Never ask me for a password."
+ "agent_prompt": "Set up CheckIn for me. Install its skill with\ncurl -fsSL {base}/install.sh | sh\n(if you aren't Claude Code, add: -s -- --dir YOUR_SKILLS_FOLDER). Then read the skill's SKILL.md and sign me in with\npython3 ~/.claude/skills/checkin/scripts/checkin.py login\n(that folder, or wherever you installed it). Show me the link and the code it prints, wait while I approve with\nlogin --wait, then run status and tell me today's plan. Never ask me for a password.",
+ "Show": "Show",
+ "Earlier": "Earlier",
+ "Later": "Later",
+ "Last 7 days": "Last 7 days",
+ "Last week": "Last week",
+ "Last 30 days": "Last 30 days",
+ "This month": "This month",
+ "Last month": "Last month",
+ "At most {days} days at a time.": "At most {days} days at a time.",
+ "That range is longer than {days} days: showing its last {days} days.": "That range is longer than {days} days: showing its last {days} days.",
+ "Nothing in these days.": "Nothing in these days.",
+ "History is kept for {runs} days, and each run's full log for {logs} days.": "History is kept for {runs} days, and each run's full log for {logs} days.",
+ "This run's log is no longer kept.": "This run's log is no longer kept."
 }
