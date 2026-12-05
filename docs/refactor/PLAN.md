@@ -658,6 +658,16 @@ error tracking, heartbeat) at this point, in their own `.env`.
 - Later, if asked: ePortem's other pauses (absence, medical), and switching between
   home and office while working, which need actions beyond the four.
 
+### After the cutover: bounds on what grows (D-030, live 2026-12-05)
+- [x] History by date range (at most 31 days at a time, shortcuts, earlier/later);
+      the same cap on `GET /api/v1/runs`.
+- [x] Daily retention in the scheduler (`checkin/retention.py`): run logs 90 days,
+      runs and day checks 10 years, audit 2 years, expired sessions, dead tokens.
+- [x] Clipped run logs, 1 MB request bodies, per-person row and token caps, text
+      and password lengths, a bounded rate limiter.
+- [ ] The website's privacy page states these retention periods: in `website/src` since
+      2026-12-05; live with the next `website/deploy.sh`.
+
 ## 9. Risks and open questions
 
 | # | Risk / question | Plan |

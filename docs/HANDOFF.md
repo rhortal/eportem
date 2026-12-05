@@ -24,6 +24,11 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   web session and 1 device grant: the service's runs start on 2026-11-17, so no run
   log was old enough. No migration, so rolling back is checking out `2c9b3f3` and
   rebuilding.
+- The website's privacy page (en, es, ca) now states the retention periods and the
+  security record (sign-ins, changes, session addresses; legitimate interest), dated
+  5 December 2026. In `website/src` only: not deployed yet (`website/deploy.sh`).
+- Still stale, on purpose: the README's top Features list describes the cron scripts;
+  it gets rewritten with the cron clean-up (PLAN.md phase 8, step 6).
 
 ## Earlier (2026-11-29, on the work Mac): old volumes deleted
 

@@ -58,7 +58,10 @@ Only at a quiet time: never between 17:45 and 18:15, or within 15 minutes of any
 planned clock, on a working day. After a restart the scheduler takes its lock about
 2 minutes later, so re-planning shows up then. Today's runs are on the web UI's
 runs page or `/api/v1`; the service's own day check runs 40 minutes after the last
-action and alerts on Telegram and Slack. Rollback: `docker compose -p checkin stop`,
+action and alerts on Telegram and Slack. Once a day, on the first tick after a start and
+then every 24 hours, the scheduler deletes what is past its retention (D-030) and logs a
+`checkin.retention` line when it deletes anything; the first run on 2026-12-05 deleted
+1 expired session and 1 device grant. Rollback: `docker compose -p checkin stop`,
 then `crontab /home/pi/crontab.bak-20261124-switch`.
 
 ## Chromium on the host: hold history — was pinned at 149.x, unheld 2026-07-27
