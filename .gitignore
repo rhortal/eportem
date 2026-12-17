@@ -188,3 +188,12 @@ website/deploy.env
 # published defaults.json.
 .claude/skills/checkin
 skill/checkin/defaults.json
+
+# Left behind by the cron era (D-031), kept on some machines, never committed:
+# /config/ held the cron scripts' settings (.env with the ePortem password) and the
+# saved ePortem session cookies; /capture/ holds the November 2026 dashboard
+# captures (pages, scripts, network log and cookies from a logged-in session) made
+# while working out the HTTP clock request (docs/http-api-investigation.md).
+# Both hold credentials or account data.
+/config/
+/capture/
