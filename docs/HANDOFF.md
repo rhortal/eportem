@@ -19,8 +19,9 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   `make check` passes. Live on `omv` since 16:46 CET (`0abcdca`, backup
   `/data/backups/checkin-20261217-154623.db`, no migration; readyz 200, stop_day still planned).
 - ePortem record (by hand, the owner's times): added Trabajo 08:56–10:19 for 17/12.
-  The lunch (Comida 13:28–14:25) was refused as overlapping the open 10:19 stretch;
-  add it once the day is stopped (split 10:19–stop). 2 Nov–16 Dec are complete (8 Dec holiday).
+  A Comida added over the open 10:19 stretch is refused as overlapping. Instead, at 16:51
+  Pausar→Comida then Reanudar→Trabajo, then edited: Trabajo 10:19:28–13:28, Comida
+  13:28–14:25, added Trabajo 14:25–16:51:22. 2 Nov–16 Dec are complete (8 Dec holiday).
 
 ## Start here (2026-12-17, on the work Mac): ePortem's login moved to Turnstile; logging in by hand (D-032), live
 
