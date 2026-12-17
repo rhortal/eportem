@@ -53,3 +53,9 @@ Details for each item are in `docs/HANDOFF.md`.
       scheduler), emails, API error
       messages (the problems shown on forms too) and the CLI. Next languages for
       Spain: Basque and Galician (a catalogue each, plus the website pages).
+
+## ePortem session by hand (D-032, 2026-12-17)
+
+- [ ] By 2026-12-22: does the saved session's `.ASPXAUTH` expiry move past
+      2026-12-25 11:31 CET as runs use it (renewal)? If not, log in again with
+      `checkin.py eportem-login` when the day check warns.

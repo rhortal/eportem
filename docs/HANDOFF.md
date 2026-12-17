@@ -7,6 +7,25 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 `docs/OPERATIONS.md`, the plan in
 `docs/refactor/PLAN.md`, the decisions in `docs/refactor/DECISIONS.md`.
 
+## Start here (2026-12-17, on the work Mac): ePortem's login moved to Turnstile; logging in by hand (D-032), live
+
+- 08:56 CET `start_day` (run 85) failed: "Login rejected by reCAPTCHA". Cause: ePortem
+  replaced reCAPTCHA with Cloudflare Turnstile on the login page that morning, and
+  Turnstile fails the container's Chromium (headless, Xvfb, nodriver all tried) and any
+  Chrome with a DevTools port. Findings in `docs/http-api-investigation.md`.
+- Fix (`9e82ba3`, live 10:29 CET, backup before `/data/backups/checkin-20261217-092740.db`,
+  no migration): `checkin.py eportem-login` (skill 1.1.0) on the laptop opens Chrome
+  without a DevTools port, the owner logs in with "Mantener sesión iniciada", the cookies
+  go to `PUT /api/v1/eportem-session`. Day check warns 3 days before `.ASPXAUTH` ends;
+  Turnstile on the login page fails a run at once (`HumanLoginNeeded`) with an alert.
+- Today: a session was first put in by hand (10:16), the owner was clocked in at 10:19
+  (`checkin.py clock start_day --location office --yes`), then the real
+  `eportem-login` ran end to end at 10:31 from the work Mac: session saved, ends
+  **2026-12-25 11:31 CET**. Lunch, back and stop planned as usual.
+- Next: watch whether runs renew `.ASPXAUTH` (its `expires` is now kept in the saved
+  session; compare with 2026-12-25 after a few days of runs). If not, the day check will
+  warn from 22 December; log in again with `eportem-login`.
+
 ## Start here (2026-12-05, later, on the personal laptop): cron removed (D-031), live
 
 - PLAN.md phase 8 step 6, done three days before the planned 8 December at the owner's
