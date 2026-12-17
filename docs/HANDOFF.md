@@ -22,6 +22,9 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   A Comida added over the open 10:19 stretch is refused as overlapping. Instead, at 16:51
   Pausar→Comida then Reanudar→Trabajo, then edited: Trabajo 10:19:28–13:28, Comida
   13:28–14:25, added Trabajo 14:25–16:51:22. 2 Nov–16 Dec are complete (8 Dec holiday).
+- 18:06 stop_day recorded over HTTP (run 88) with the new code. Time off 2026-12-22 to
+  2027-01-07 added (day change id 2). The ePortem session ends 2026-12-25, so run
+  `eportem-login` before 09:00 on Friday 2027-01-08 unless runs turn out to renew it.
 
 ## Start here (2026-12-17, on the work Mac): ePortem's login moved to Turnstile; logging in by hand (D-032), live
 
