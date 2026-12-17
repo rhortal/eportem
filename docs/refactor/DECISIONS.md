@@ -554,3 +554,15 @@ to run `eportem-login`. A login page without Turnstile (the fake, or if ePortem
 drops it) is still logged in to with Chromium as before, so that code stays.
 (6) **Skill 1.1.0**, so installed copies are told to update.
 
+**D-033: No browser fallback when the dashboard has no button for the action** (Accepted, 2026-12-17)
+
+On 2026-12-17 the lunch break timed out at ePortem and was not recorded (`unknown`,
+as designed). At "back from lunch" the dashboard offered no resume button, since
+ePortem still showed the day as working, so HTTP sent nothing and the run fell back
+to the browser, which met Turnstile and failed with `HumanLoginNeeded`: an alert
+saying to log in again, with a valid session. The browser reads the same dashboard,
+so a missing button can't be fixed by clicking. Now a `NotRecorded` caused by
+`ButtonNotFound` ends the run as `not_recorded`, with no fallback and an alert that
+says ePortem's state doesn't allow the action. Other `NotRecorded` cases (a request
+that can't have reached the server) still fall back.
+

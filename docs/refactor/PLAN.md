@@ -148,7 +148,8 @@ code that is named after it.
   calendar can't be resolved, refuse to clock.
 - Location override for a day. Business trip: clock as usual, and the Slack
   status stays "On a business trip".
-- HTTP first. Fall back to the browser only on `NotRecorded`. `OutcomeUnknown`
+- HTTP first. Fall back to the browser only on `NotRecorded`, and not when the
+  dashboard has no button for the action (D-033). `OutcomeUnknown`
   and unexpected errors fail without a retry and send an alert.
 - Login budget: at most 4 form submissions per run. Selenium retries for up to
   10 minutes when the button isn't there. Never click when the state shows the

@@ -7,6 +7,17 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
 `docs/OPERATIONS.md`, the plan in
 `docs/refactor/PLAN.md`, the decisions in `docs/refactor/DECISIONS.md`.
 
+## Start here (2026-12-17, afternoon, on the work Mac): misleading "log in again" after a missed lunch (D-033)
+
+- Run 86 `lunch_break` (13:28): ReadTimeout at ePortem; the dashboard still offered
+  "Comida", so `unknown` and **not recorded** (state read at 14:40: working). Run 87
+  `after_lunch` (14:25): no resume button (still working), HTTP sent nothing, fell back
+  to the browser, which met Turnstile: `HumanLoginNeeded`, although the saved session
+  was valid. The owner's lunch break is missing from Registro Jornada for the day.
+- Fix (D-033): no browser fallback when the cause is `ButtonNotFound`; the run ends
+  `not_recorded` with an alert saying ePortem's state doesn't allow the action.
+  `make check` passes. Deploy at a quiet time (OPERATIONS), not yet done.
+
 ## Start here (2026-12-17, on the work Mac): ePortem's login moved to Turnstile; logging in by hand (D-032), live
 
 - 08:56 CET `start_day` (run 85) failed: "Login rejected by reCAPTCHA". Cause: ePortem

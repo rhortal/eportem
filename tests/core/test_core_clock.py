@@ -246,6 +246,20 @@ class TestClockActionCore(unittest.TestCase):
         driver.find_element.assert_any_call("xpath", '//*[@id="_stpause"]')
         driver.quit.assert_called_once()
 
+    def test_no_button_on_the_dashboard_never_falls_back(self):
+        """ePortem in another state (e.g. the lunch break didn't go through): the
+        browser would see the same dashboard, and can't log in past Turnstile."""
+        cause = ButtonNotFound("No button for after_lunch (home) on the dashboard.")
+        not_recorded = NotRecorded("could not prepare the request, nothing sent")
+        not_recorded.__cause__ = cause
+        driver_factory = MagicMock()
+        with self.assertRaises(NotRecorded) as raised:
+            self._action(not_recorded, action="after_lunch", driver_factory=driver_factory).perform()
+        driver_factory.assert_not_called()
+        self.assertEqual(self.records, [])
+        self.assertIn("state doesn't allow it", str(raised.exception))
+        self.assertTrue(self.logs[0][2].startswith("not recorded, ePortem's state doesn't allow it"))
+
     def test_unknown_outcome_never_falls_back(self):
         driver_factory = MagicMock()
         with self.assertRaises(OutcomeUnknown):

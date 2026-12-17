@@ -21,7 +21,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
 from checkin.core.browser import HumanLoginNeeded
-from checkin.core.clock_http import NotRecorded, OutcomeUnknown
+from checkin.core.clock_http import ButtonNotFound, NotRecorded, OutcomeUnknown
 from checkin.core.notify import NotificationManager, describe_error
 from checkin.core.output import default_say
 from checkin.core.schedule import ACTIONS, LOCATIONS
@@ -447,6 +447,15 @@ class ClockAction:
                     # The browser would only meet the same check: say what to do instead.
                     run["outcome"] = f"not recorded, needs a login by hand: {e.__cause__}"
                     raise e.__cause__ from None
+                if isinstance(e.__cause__, ButtonNotFound):
+                    # ePortem is in a state where this action doesn't apply (an earlier
+                    # one didn't go through, or it was clocked by hand). The browser
+                    # would read the same dashboard, so don't fall back (D-033).
+                    run["outcome"] = f"not recorded, ePortem's state doesn't allow it: {e.__cause__}"
+                    raise NotRecorded(
+                        f"ePortem offers no button for {self.action_type} ({self.location}), so its "
+                        "current state doesn't allow it; nothing was sent. An earlier action may "
+                        "not have gone through.") from e.__cause__
                 run["outcome"] = f"not recorded, falling back to the browser: {e}"
                 self.say(f"HTTP clock recorded nothing ({e}); falling back to the browser")
             except OutcomeUnknown as e:

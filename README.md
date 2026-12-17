@@ -41,6 +41,10 @@ dashboard's buttons make, with the person's saved ePortem session (see
 - **Not recorded, so the browser tries:** the dashboard still offers the
   button and the request can't have reached the server. The run falls back to
   clicking through the dashboard in Chromium.
+- **Not recorded, nothing to try:** the dashboard has no button for the action,
+  because ePortem is in a state where it doesn't apply (an earlier action didn't
+  go through, or someone clocked by hand). Nothing is sent, the browser isn't
+  tried (it would see the same dashboard), and the run alerts.
 - **Unknown, never retried:** the request timed out or the connection dropped
   after it was sent, or the dashboard can't be read. The run is marked
   `unknown` and alerts: check Registro Jornada by hand.
