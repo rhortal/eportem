@@ -16,7 +16,11 @@ end of each session. General guidance lives in `CLAUDE.md`, the live host in
   was valid. The owner's lunch break is missing from Registro Jornada for the day.
 - Fix (D-033): no browser fallback when the cause is `ButtonNotFound`; the run ends
   `not_recorded` with an alert saying ePortem's state doesn't allow the action.
-  `make check` passes. Deploy at a quiet time (OPERATIONS), not yet done.
+  `make check` passes. Live on `omv` since 16:46 CET (`0abcdca`, backup
+  `/data/backups/checkin-20261217-154623.db`, no migration; readyz 200, stop_day still planned).
+- ePortem record (by hand, the owner's times): added Trabajo 08:56–10:19 for 17/12.
+  The lunch (Comida 13:28–14:25) was refused as overlapping the open 10:19 stretch;
+  add it once the day is stopped (split 10:19–stop). 2 Nov–16 Dec are complete (8 Dec holiday).
 
 ## Start here (2026-12-17, on the work Mac): ePortem's login moved to Turnstile; logging in by hand (D-032), live
 
