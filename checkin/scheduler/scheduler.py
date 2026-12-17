@@ -26,8 +26,9 @@ from checkin import retention
 from checkin.core.actions import ActionNotApplicable
 from checkin.core.calendar import resolve
 from checkin.core.clock_http import NotRecorded, OutcomeUnknown
+from checkin.core.cookies import session_expires_at
 from checkin.core.schedule import format_minutes
-from checkin.db.models import DayCheck, PlannedRun, RunLog, SchedulerLock, User
+from checkin.db.models import DayCheck, EportemSession, PlannedRun, RunLog, SchedulerLock, User
 from checkin.db.repo import load_calendar
 from checkin.scheduler.planner import plan_day, window_end_utc
 from checkin.scheduler.runner import build_action, send_alert
@@ -36,6 +37,9 @@ log = logging.getLogger("checkin.scheduler")
 LOCK_NAME = "scheduler"
 LOCK_STALE = datetime.timedelta(minutes=2)
 PRUNE_EVERY = datetime.timedelta(days=1)
+# The day check warns when the saved ePortem session ends sooner than this (D-032):
+# three days covers a weekend between a Friday check and Monday's first run.
+SESSION_WARN_AHEAD = datetime.timedelta(days=3)
 # What one run may store (D-030): the head says what was attempted, the tail
 # holds the error, so the middle is what gets cut.
 MAX_LOG_CHARS = 64_000
@@ -279,6 +283,23 @@ class Scheduler:
                 if bad:
                     self._alert(db, user.id, f"CheckIn day check {today}: {detail}. "
                                "Check Registro Jornada.")
+                self._warn_session_ending(db, user, now, tz)
+
+    def _warn_session_ending(self, db, user, now, tz):
+        """With the day check: tell the person when their saved ePortem session ends
+        within SESSION_WARN_AHEAD, so they can log in again before a run needs it.
+        CheckIn can't log in by itself while ePortem asks for a person (D-032)."""
+        row = db.get(EportemSession, user.id)
+        try:
+            ends = session_expires_at(self.box.decrypt_json(row.data_enc)) if row else None
+        except Exception:  # an unreadable session is replaced at the next login
+            ends = None
+        if ends is None or ends.replace(tzinfo=None) - now >= SESSION_WARN_AHEAD:
+            return
+        when = ("has ended" if ends.replace(tzinfo=None) <= now
+                else f"ends {ends.astimezone(tz):%a %d %b %H:%M}")
+        self._alert(db, user.id, f"CheckIn: your ePortem session {when}. Log in again with "
+                                 "`checkin.py eportem-login` (the CheckIn skill) so the next runs can clock.")
 
     # --- running in the background --------------------------------------------
     def run_forever(self, interval_seconds=10):

@@ -106,6 +106,21 @@ the user didn't ask for. Statuses other than these four (other pauses such as an
 absence or a medical appointment) aren't supported: tell the user to use ePortem
 for those.
 
+## Logging in to ePortem (when CheckIn's session has ended)
+
+ePortem's login asks for a person (a Cloudflare check), so CheckIn can't log in by
+itself: the user logs in on this computer and the script hands CheckIn the session,
+which lasts several days. Do this when CheckIn alerts that the ePortem session ends
+or has ended, when a run failed with `HumanLoginNeeded`, or when the user asks.
+
+1. Tell the user a Chrome window will open on ePortem's login page, and that they
+   should log in there with "Mantener sesión iniciada" ticked; the window closes by
+   itself once they are in.
+2. Run `checkin.py eportem-login` (it waits up to 10 minutes; give the tool call a
+   long timeout or run it in the background). It prints `checkin.session: "saved"`,
+   when the session ends (`checkin.expires_at`) and what ePortem shows now.
+3. Never type or ask for the ePortem password yourself, and never print the cookies.
+
 ## Never
 
 - Change the ePortem account (`/eportem-account`), passwords, tokens or other users,

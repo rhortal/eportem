@@ -13,11 +13,11 @@ CheckIn is an independent project, not made, endorsed or supported by ePortem; "
 ## Features
 
 - **A service for several people:** one container with a web UI, a JSON API and its own scheduler (no cron). Each person signs in, adds their ePortem account and sets their schedule.
-- **Clocking over HTTP**, the same request the dashboard's buttons send. Chromium starts only to log in when the saved session has expired, and the browser click flow is the fallback when a request recorded nothing. When it can't be told whether a request was recorded, nothing is retried, so nothing is clocked twice.
+- **Clocking over HTTP**, the same request the dashboard's buttons send, with a saved ePortem session. Since ePortem's login asks for a person (Cloudflare Turnstile), you log in yourself on your computer and the skill hands CheckIn the session, which lasts days. When it can't be told whether a request was recorded, nothing is retried, so nothing is clocked twice.
 - **Schedules:** working-day templates (European 9–18, Spanish 9–18 with lunch 14:30–15:30, short Friday, summer hours, or your own week), home and office days (alternating weeks too), public holidays by region, periods with another template, and single-day changes: time off, a business trip, a location, other times, work on a public holiday.
 - **A random offset** per person, so the times don't look robotic; the clock-in is only ever before the start time and the clock-out after the stop time.
 - **Notifications** on Telegram and Slack, and the Slack status ("Working at home", "Away for lunch", "On a business trip"...).
-- **Alerts and a day check:** a run that failed, may not have been recorded, or missed its window alerts on your channels, and an end-of-day check says if anything is missing.
+- **Alerts and a day check:** a run that failed, may not have been recorded, or missed its window alerts on your channels, and an end-of-day check says if anything is missing and warns when your ePortem session is about to end.
 - **History** by date range, with each run's log; **English, Spanish and Catalan**; a **skill for AI agents**; health checks, metrics, error reports and a heartbeat for whoever runs it.
 
 ## How clocking works
@@ -30,9 +30,8 @@ alerts. One run per person, day and action: a restart or a second scheduler can
 never clock twice.
 
 A run sends the action over HTTP, the same `reghorario.cshtml` call the
-dashboard's buttons make. Chromium is used only to log in (the login page has
-reCAPTCHA), and only when the saved session has expired, which in practice means
-the first action of the day. Then:
+dashboard's buttons make, with the person's saved ePortem session (see
+[Logging in to ePortem](#logging-in-to-eportem)). Then:
 
 - **Recorded:** the server answered with a clock result. An answer that isn't
   one (an error page, an empty or unexpected body) is not trusted.
@@ -59,6 +58,30 @@ Details of the HTTP work: `docs/http-api-investigation.md`.
 
 Each run's log (what was tried, the fallback, the notifications) is on the
 History page, and through `GET /api/v1/runs/ID/log`.
+
+### Logging in to ePortem
+
+Since 17 December 2026 ePortem's login form is behind Cloudflare Turnstile, which
+fails any automated browser, and even a browser a person drives if it was started
+with a DevTools port. So CheckIn doesn't log in by itself any more: you log in on
+your own computer and give CheckIn the session (decision D-032).
+
+- **Logging in:** `checkin.py eportem-login` (the [skill](#ai-agents-the-checkin-skill),
+  signed in to your CheckIn). It opens Chrome (or Chromium, Edge, Brave) with a new,
+  empty profile on ePortem's login page. Log in with **"Mantener sesión iniciada"**
+  ticked. Once the login cookie is in the profile, the window closes, the profile is
+  reopened headless on a blank page just to read the site's cookies, the cookies go
+  to CheckIn (`PUT /api/v1/eportem-session`), and the profile is deleted. CheckIn
+  keeps the session only if it opens the dashboard; it never clocks.
+- **How long it lasts:** with "Mantener sesión iniciada" the login cookie
+  (`.ASPXAUTH`) lasted 8 days on 17 December 2026. Runs keep a renewed cookie if
+  ePortem sends one.
+- **Before it ends:** the end-of-day check alerts when the session ends within 3
+  days (or has ended), so you can log in again before a run needs it.
+- **If it has ended anyway:** a run whose session expired fails at once with an
+  alert saying to log in again, without trying the browser. A login page without
+  Turnstile (the fake ePortem, or if ePortem drops it) is still logged in to with
+  Chromium as before.
 
 ## Notifications, alerts and the Slack status
 
@@ -164,10 +187,12 @@ standard library only, Python 3.9+); decision D-028 has the reasons.
 - **Using it:** `status` (today and the next run), `state` (what ePortem shows right
   now, read-only), `clock start_day|lunch_break|after_lunch|stop_day [--location
   home|office] --yes` (a real clock event, through the same runs as the schedule),
-  and `get|post|put|patch|delete PATH [JSON] [key=value...]` for the rest of
-  `/api/v1`.
+  `eportem-login [--browser PATH]` (log in to ePortem yourself and give CheckIn the
+  session, see [Logging in to ePortem](#logging-in-to-eportem)), and
+  `get|post|put|patch|delete PATH [JSON] [key=value...]` for the rest of `/api/v1`.
 - **API added for it:** `POST /api/v1/device/code`, `POST /api/v1/device/token`,
-  `GET /api/v1/status`, `GET /api/v1/eportem/state`, `DELETE /api/v1/tokens/current`,
+  `GET /api/v1/status`, `GET /api/v1/eportem/state`, `PUT /api/v1/eportem-session`,
+  `DELETE /api/v1/tokens/current`,
   `GET /api/v1/skill` and `/api/v1/skill/checkin.zip`.
 - **In this repository:** link the skill into the checkout's own Claude Code skills
   to manage your account from here: `mkdir -p .claude/skills && ln -s

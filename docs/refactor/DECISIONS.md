@@ -520,3 +520,37 @@ its `logs/` are archived first; the service moves from a worktree of that checko
 to a clone of its own (paths in `docs/OPERATIONS.md`). The Compose project name
 (`checkin`) stays, so the data volume is untouched. The rollback to cron no longer
 exists; the rollback for the service is a backup and an older image.
+
+**D-032: The person logs in to ePortem; CheckIn uses the session** (Accepted, 2026-12-17)
+
+On 2026-12-17 ePortem replaced reCAPTCHA v3 on its login with Cloudflare Turnstile,
+which fails every automated browser tried, and any Chrome started with a DevTools
+port even when a person drives it (`docs/http-api-investigation.md`). Clocking
+itself is unaffected: it is a cookie-authenticated GET. (1) **No bypass:** ticking
+the checkbox from automation, stealth patches or a solving service would be evading
+the site's bot check, ruled out like the reCAPTCHA options before. (2) **The person
+logs in, on their own computer,** with `checkin.py eportem-login` in the skill,
+which is already on that computer and signed in to CheckIn (D-028). It starts
+Chrome with a new profile and no DevTools port (the port alone fails Turnstile),
+watches the profile's cookie file for `.ASPXAUTH` (names and expiry are stored in
+clear; values are encrypted, so they are not read there), quits Chrome with SIGTERM
+so it writes its cookies, then reopens the profile headless on `about:blank` with a
+DevTools port on 127.0.0.1 to read the site's cookies with `Storage.getCookies`,
+and deletes the profile. The WebSocket client for that is a few dozen lines in the
+script, which stays standard library only. A copy-and-paste of cookies was the
+alternative; `.ASPXAUTH` is HttpOnly, so it would mean DevTools by hand. (3) **The
+API keeps only a working session:** `PUT /api/v1/eportem-session` (write scope)
+takes the cookies and the User-Agent, reads the dashboard with them over HTTP
+(without the write lock, D-019), and saves them encrypted as the person's session
+only if that works; it never clocks and never logs in. The audit log records the
+import. (4) **Cookie expiry is kept** in the session record (`expires`, Unix time),
+through every run's save, so `session_expires_at` knows when `.ASPXAUTH` runs out;
+with "Mantener sesión iniciada" it lasted 8 days. (5) **Warn before, fail clearly
+after:** the end-of-day check alerts when the session ends within 3 days (enough to
+cover a weekend) or has ended. A login page that loads Turnstile raises
+`HumanLoginNeeded` before anything is typed; it is not retried, and the HTTP run
+does not fall back to the browser, so the run fails once with an alert that says
+to run `eportem-login`. A login page without Turnstile (the fake, or if ePortem
+drops it) is still logged in to with Chromium as before, so that code stays.
+(6) **Skill 1.1.0**, so installed copies are told to update.
+

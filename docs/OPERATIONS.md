@@ -93,6 +93,18 @@ were commented out as the rollback. On 2026-12-05 (D-031):
 
 What the cron set-up taught that still applies is in the sections below.
 
+## The ePortem session (since 2026-12-17, D-032)
+
+ePortem's login has Cloudflare Turnstile since 2026-12-17, which the container's
+Chromium can't pass, so the service no longer logs in by itself. The owner logs in
+on a laptop with `checkin.py eportem-login` (the skill, `~/.config/checkin/agent.json`
+holds its token), with "Mantener sesión iniciada" ticked; the session (`.ASPXAUTH`,
+8 days) is stored encrypted in `eportem_sessions`. The day check alerts on Telegram
+and Slack 3 days before it ends. If a run fails with `HumanLoginNeeded`: log in again
+the same way, then clock the missed action with `checkin.py clock ... --yes` if it is
+still the same day. The first session was put in by hand on 2026-12-17 10:16 CET, at
+the time of the first failure (run 85), before the endpoint was deployed.
+
 ## Chromium
 
 The service uses the Chromium inside its Docker image (Debian's `chromium` and
@@ -112,7 +124,7 @@ saying so; update the constant to avoid that extra start. The UA is set with
 the launch flag on purpose: a per-page DevTools override would not reach the
 reCAPTCHA frames.
 
-If logins start failing, check the run's log first. The login page rejects a
+Chromium only logs in when the login page has no Turnstile (see the section above), which on the real site is no longer the case. If logins start failing, check the run's log first. The login page rejects a
 browser it thinks is automated via reCAPTCHA v3 (error "No se ha podido
 verificar que no es un robot" in the page after submit). History worth knowing:
 Chromium 150.0.7871.46 (July 2026) crashed with `SIGTRAP` on essentially every

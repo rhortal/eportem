@@ -20,6 +20,7 @@ from selenium.common.exceptions import NoSuchElementException, WebDriverExceptio
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
+from checkin.core.browser import HumanLoginNeeded
 from checkin.core.clock_http import NotRecorded, OutcomeUnknown
 from checkin.core.notify import NotificationManager, describe_error
 from checkin.core.output import default_say
@@ -442,6 +443,10 @@ class ClockAction:
                 run["outcome"] = "recorded over HTTP"
                 return "http"
             except NotRecorded as e:
+                if isinstance(e.__cause__, HumanLoginNeeded):
+                    # The browser would only meet the same check: say what to do instead.
+                    run["outcome"] = f"not recorded, needs a login by hand: {e.__cause__}"
+                    raise e.__cause__ from None
                 run["outcome"] = f"not recorded, falling back to the browser: {e}"
                 self.say(f"HTTP clock recorded nothing ({e}); falling back to the browser")
             except OutcomeUnknown as e:

@@ -38,6 +38,22 @@ class LoginRejected(WebDriverException):
     WebDriverException so callers that retry on browser errors retry it too."""
 
 
+class HumanLoginNeeded(RuntimeError):
+    """ePortem's login page asks for a human check that an automated browser can't
+    pass (Cloudflare Turnstile since 2026-12-17). Nothing was typed or submitted.
+    Not a WebDriverException, so it is not retried: the person logs in themselves
+    and gives CheckIn the session (D-032)."""
+
+
+HUMAN_LOGIN_HINT = ("ePortem's login needs a person (Cloudflare check): log in yourself with "
+                    "`checkin.py eportem-login` (the CheckIn skill) on your computer.")
+
+
+def uses_turnstile(driver):
+    return driver.execute_script(
+        "return [...document.scripts].some(s => /challenges\\.cloudflare\\.com\\/turnstile/i.test(s.src))")
+
+
 def uses_recaptcha(driver):
     return driver.execute_script(
         "return [...document.scripts].some(s => /recaptcha/i.test(s.src))")
@@ -113,6 +129,8 @@ def login(driver, username, password, wait=None):
     Raises LoginRejected when the site doesn't log us in. Never puts the
     credentials in an error message. `wait` defaults to WebDriverWait."""
     wait = wait or WebDriverWait
+    if uses_turnstile(driver):
+        raise HumanLoginNeeded(HUMAN_LOGIN_HINT)
     # ePortem has turned reCAPTCHA v3 on (2026-10-29) and off again (2026-10-30). When
     # the page loads its script, wait for it, since the form submit handler needs it
     # for its token; otherwise log in straight away.

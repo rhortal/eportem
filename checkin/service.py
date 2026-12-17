@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 
 from checkin import auth
 from checkin.core.calendar import OVERRIDE_KINDS, resolve, resolve_range
+from checkin.core.cookies import session_expires_at
 from checkin.core.schedule import ACTIONS, LOCATIONS, format_minutes, jitter_problems
 from checkin.core.templates import (
     BUILTIN_TEMPLATES,
@@ -283,11 +284,15 @@ def eportem_state(db, sessionmaker, box, engine, user):
     """What ePortem shows right now, read from its dashboard (never clocks):
     `working`, `on_break` or `not_working`, the actions CheckIn can send from
     here, and every button the dashboard offers (D-028)."""
-    from checkin.core.clock_http import ButtonNotFound, select_button
-    from checkin.db.repo import activity_ids
     account, password, buttons = _dashboard(db, sessionmaker, box, engine, user)
     if isinstance(buttons, Exception):
         raise _login_problem(buttons, password) from None
+    return _state_view(account, buttons)
+
+
+def _state_view(account, buttons):
+    from checkin.core.clock_http import ButtonNotFound, select_button
+    from checkin.db.repo import activity_ids
     # Not started (or stopped): start buttons. On a break: resume at either place.
     # Working: only a switch to the other place, which is not "back from lunch".
     resume_at = {b.get("name") for b in buttons if b.get("id") == "_stini" and b.get("name2") == "W"}
@@ -308,6 +313,73 @@ def eportem_state(db, sessionmaker, box, engine, user):
             "buttons": [{"button": b.get("id"), "id": b.get("name"), "kind": b.get("name2"),
                          "label": b.get("name3")} for b in buttons],
             "read_at": utcnow().isoformat() + "Z"}
+
+
+# An ePortem session someone logged in to by hand (D-032): a few cookies, no more.
+MAX_SESSION_COOKIES = 50
+MAX_COOKIE_TEXT = 4096
+
+
+def _session_problems(data):
+    cookies, user_agent = data.get("cookies"), data.get("user_agent")
+    problems = []
+    if not isinstance(cookies, list) or not cookies:
+        return ["cookies: a list of the ePortem site's cookies is required"]
+    if len(cookies) > MAX_SESSION_COOKIES:
+        problems.append(f"cookies: at most {MAX_SESSION_COOKIES}")
+    for i, c in enumerate(cookies[:MAX_SESSION_COOKIES]):
+        if not isinstance(c, dict) or not all(isinstance(c.get(k), str) for k in ("name", "value")) \
+                or not c["name"]:
+            problems.append(f"cookies[{i}]: needs a name and a value")
+            continue
+        for key in ("name", "value", "domain", "path"):
+            value = c.get(key)
+            if value is not None and (not isinstance(value, str) or len(value) > MAX_COOKIE_TEXT):
+                problems.append(f"cookies[{i}].{key}: text of at most {MAX_COOKIE_TEXT} characters")
+        expires = c.get("expires")
+        if expires is not None and (isinstance(expires, bool) or not isinstance(expires, int | float)):
+            problems.append(f"cookies[{i}].expires: a Unix time, or null")
+    if user_agent is not None and (not isinstance(user_agent, str) or len(user_agent) > 500):
+        problems.append("user_agent: text of at most 500 characters")
+    return problems
+
+
+def import_eportem_session(db, sessionmaker, box, engine, user, actor, data):
+    """Keep an ePortem session the person logged in to themselves, in a browser of
+    their own (D-032), once its cookies have opened the dashboard. Never clocks.
+    Logs in to nothing: if the cookies don't work, nothing is kept. The caller
+    must not hold a write lock (the dashboard is read over the network, D-019)."""
+    import datetime as _dt
+
+    from checkin.core.clock_http import DashboardUnreadable, HttpClock, SessionExpired, parse_buttons
+    from checkin.core.cookies import MemoryCookieStore
+    problems = _session_problems(data)
+    if problems:
+        raise ServiceError(problems)
+    record = {"logged_in_at": _dt.datetime.now().isoformat(), "last_used_at": None,
+              "user_agent": data.get("user_agent") or None,
+              "cookies": [{"name": c["name"], "value": c["value"], "domain": c.get("domain") or "",
+                           "path": c.get("path") or "/", "expires": c.get("expires")} for c in data["cookies"]]}
+    clock = HttpClock(target=engine.target, cookie_store=MemoryCookieStore(record), say=lambda *a: None)
+    clock.load_cookies()
+    try:
+        buttons = parse_buttons(clock.fetch_dashboard())
+    except SessionExpired:
+        auth.audit(db, user.id, actor, "eportem_session.import", ok=False, error="SessionExpired")
+        raise ServiceError("ePortem does not accept this session: log in again and send the new one") from None
+    except DashboardUnreadable as e:
+        raise ServiceError(f"ePortem's dashboard could not be read: {e}", 502) from None
+    except Exception as e:  # network
+        raise ServiceError(f"could not reach ePortem: {type(e).__name__}", 502) from None
+    clock._save_to(DbCookieStore(sessionmaker, user.id, box))
+    account = db.get(EportemAccount, user.id)
+    if account is not None:
+        account.last_login_at = utcnow()
+    auth.audit(db, user.id, actor, "eportem_session.import", ok=True, cookies=len(record["cookies"]))
+    expires = session_expires_at(record)
+    return {"session": "saved", "cookies": len(record["cookies"]),
+            "expires_at": expires.isoformat() if expires else None,
+            "eportem": _state_view(account, buttons)}
 
 
 # --- templates and schedule --------------------------------------------------------

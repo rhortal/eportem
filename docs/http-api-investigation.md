@@ -276,6 +276,40 @@ reCAPTCHA. A captcha-solving service or token spoofing would mean evading
 the employer's bot detection, so it is ruled out. The browser logs in, and
 HTTP does the rest.
 
+### 2026-12-17: the login moved to Cloudflare Turnstile
+
+On 17 December 2026 the morning run failed with "No se ha podido verificar que no
+es un robot". The login page no longer loads reCAPTCHA. It loads
+`https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` and
+`/Content/js/turnstile1.0.js`, and the form has a hidden `turnstileToken`. The page
+asks for a token as soon as it loads (`appearance: 'interaction-only'`, action
+`login`). Without one, submitting shows the same "no es un robot" message, so the
+service logged it as a reCAPTCHA rejection.
+
+Tried without submitting anything (the probes only loaded the page and read the
+token field):
+
+- the service's headless Chromium 156 with Selenium: no token in 40 s;
+- the same Chromium visible on Xvfb: no token; a screenshot shows the interactive
+  "Verify you are human" checkbox, which ordinary visitors never see;
+- `nodriver` (no chromedriver), headless and on Xvfb: no token.
+- On the owner's laptop, Chrome started with a fresh profile and
+  `--remote-debugging-port`, driven by hand: **"Verification failed"**. The same
+  Chrome and profile **without** the DevTools port: no challenge shown, and the
+  login works.
+
+So Turnstile fails any browser with a DevTools port open, which includes every
+automation tool. Clicking the checkbox from automation, or a solving service,
+would be evading the site's bot check, ruled out as before. Instead the person
+logs in in their own browser and CheckIn uses that session (D-032).
+
+What the session looks like after a login with **"Mantener sesión iniciada"**
+ticked (read on 2026-12-17 10:14 CET): `.ASPXAUTH` persistent, expiring
+2026-12-25 11:13 (8 days); `gfTipoLogin` 3 months; `TiPMix` and
+`x-ms-routing-name` 1 hour. The session survived a browser restart, and it
+worked from the host's address although made on the laptop's: it is not bound to
+the IP address. The User-Agent stored with it is the laptop Chrome's.
+
 ### No alternative API found
 
 - The site is a PWA (`/manifest.json`, `start_url: /aplicaciones`), but

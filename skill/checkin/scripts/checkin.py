@@ -7,6 +7,7 @@ this skill. Standard library only (Python 3.9+).
     checkin.py status | whoami | logout
     checkin.py state                                            # what ePortem shows right now
     checkin.py clock start_day --location home --yes            # a real clock event, now
+    checkin.py eportem-login                                    # log in to ePortem here, give CheckIn the session
     checkin.py get /calendar from=2026-12-01 days=14
     checkin.py post /days '{"kind": "time_off", "start_date": "2026-12-24"}'
     checkin.py put|patch|delete PATH [JSON]
@@ -20,6 +21,7 @@ The token is kept in ~/.config/checkin/agent.json (mode 600) and never printed.
 CHECKIN_URL and CHECKIN_TOKEN override the saved ones (for scripts and CI).
 """
 import argparse
+import base64
 import datetime
 import hashlib
 import io
@@ -36,7 +38,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 SKILL_DIR = Path(__file__).resolve().parent.parent
 UPDATE_CHECK_EVERY = datetime.timedelta(days=1)
 # One `login --wait` or `clock` stays under the usual two-minute tool timeout.
@@ -279,6 +281,267 @@ def cmd_whoami(args):
     return 0
 
 
+# --- logging in to ePortem on this computer (D-032) ----------------------------------------
+# ePortem's login form is behind Cloudflare Turnstile, which a server's automated
+# browser can't pass. So the person logs in themselves, in Chrome on their own
+# computer, and the session goes to CheckIn. In two steps, because Turnstile also
+# fails any browser started with a DevTools port, even one a person drives:
+# 1. Chrome starts with a new, empty profile and no DevTools port at all. The person
+#    logs in. The script only reads the profile's cookie file (names and expiry dates
+#    are stored in clear) until ePortem's login cookie shows up, then quits Chrome.
+# 2. The same profile opens again, headless, on a blank page, with a DevTools port on
+#    127.0.0.1, just long enough to read the site's cookies. The profile is deleted.
+EPORTEM_URL = "https://eportem.es"
+EPORTEM_LOGIN_PATH = "/Usuario/Login"
+EPORTEM_LOGIN_WAIT_SECONDS = 600
+EPORTEM_AUTH_COOKIE = ".ASPXAUTH"  # set by a login; persistent with "Mantener sesión iniciada"
+BROWSER_PATHS = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+)
+BROWSER_COMMANDS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge")
+
+
+def find_browser(given=None):
+    if given:
+        if not Path(given).exists() and not shutil.which(given):
+            raise Problem(f"no browser at {given}", EXIT_USAGE)
+        return shutil.which(given) or given
+    for path in BROWSER_PATHS:
+        if Path(path).exists():
+            return path
+    for name in BROWSER_COMMANDS:
+        if shutil.which(name):
+            return shutil.which(name)
+    raise Problem("no Chrome, Chromium, Edge or Brave found: pass --browser PATH", EXIT_USAGE)
+
+
+def devtools_port(profile, deadline):
+    """Chrome writes the port it chose (--remote-debugging-port=0) into the profile."""
+    marker = Path(profile) / "DevToolsActivePort"
+    while time.time() < deadline:
+        try:
+            return int(marker.read_text(encoding="utf-8").split()[0])
+        except (OSError, ValueError, IndexError):
+            time.sleep(0.2)
+    raise Problem("the browser did not open its DevTools port")
+
+
+def devtools_json(port, path):
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as response:  # noqa: S310
+        return json.loads(response.read())
+
+
+def cookie_files(profile):
+    return [Path(profile) / "Default" / "Network" / "Cookies", Path(profile) / "Default" / "Cookies"]
+
+
+def has_login_cookie(profile, host, name=EPORTEM_AUTH_COOKIE):
+    """True once the profile's cookie file holds the site's login cookie. Reads a
+    copy, so Chrome's lock on the file doesn't matter."""
+    import sqlite3
+    for path in cookie_files(profile):
+        if not path.exists():
+            continue
+        with tempfile.TemporaryDirectory() as work:
+            copy = Path(work) / "Cookies"
+            try:
+                shutil.copyfile(path, copy)
+                with sqlite3.connect(copy) as db:
+                    rows = db.execute("SELECT host_key FROM cookies WHERE name = ?", (name,)).fetchall()
+            except (OSError, sqlite3.Error):
+                continue
+        if any(host == h.lstrip(".") or host.endswith("." + h.lstrip(".")) for (h,) in rows):
+            return True
+    return False
+
+
+class DevTools:
+    """Just enough of a WebSocket client (RFC 6455) for a few DevTools commands to
+    a browser on 127.0.0.1: text frames out (masked), text frames in."""
+
+    def __init__(self, ws_url, timeout=10):
+        parts = urllib.parse.urlsplit(ws_url)
+        self.sock = socket.create_connection((parts.hostname, parts.port), timeout=timeout)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.sock.sendall((f"GET {parts.path} HTTP/1.1\r\nHost: {parts.netloc}\r\nUpgrade: websocket\r\n"
+                           f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
+                           "Sec-WebSocket-Version: 13\r\n\r\n").encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            chunk = self.sock.recv(1024)
+            if not chunk:
+                raise Problem("the browser closed the DevTools connection")
+            head += chunk
+        if b" 101 " not in head.split(b"\r\n", 1)[0]:
+            raise Problem("the browser refused the DevTools connection")
+        self.buffer = head.split(b"\r\n\r\n", 1)[1]
+        self.next_id = 0
+
+    def _read(self, n):
+        while len(self.buffer) < n:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise Problem("the browser closed the DevTools connection")
+            self.buffer += chunk
+        out, self.buffer = self.buffer[:n], self.buffer[n:]
+        return out
+
+    def _send_text(self, text):
+        payload = text.encode("utf-8")
+        mask = os.urandom(4)
+        n = len(payload)
+        if n < 126:
+            head = bytes([0x81, 0x80 | n])
+        elif n < 65536:
+            head = bytes([0x81, 0x80 | 126]) + n.to_bytes(2, "big")
+        else:
+            head = bytes([0x81, 0x80 | 127]) + n.to_bytes(8, "big")
+        self.sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
+
+    def _receive_text(self):
+        message = b""
+        while True:
+            first, second = self._read(2)
+            n = second & 0x7F
+            if n == 126:
+                n = int.from_bytes(self._read(2), "big")
+            elif n == 127:
+                n = int.from_bytes(self._read(8), "big")
+            mask = self._read(4) if second & 0x80 else None
+            data = self._read(n)
+            if mask:
+                data = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+            opcode = first & 0x0F
+            if opcode == 0x8:
+                raise Problem("the browser closed the DevTools connection")
+            if opcode in (0x9, 0xA):  # ping, pong: nothing to do for a short session
+                continue
+            message += data
+            if first & 0x80:
+                return message.decode("utf-8")
+
+    def call(self, method, params=None):
+        self.next_id += 1
+        self._send_text(json.dumps({"id": self.next_id, "method": method, "params": params or {}}))
+        while True:
+            reply = json.loads(self._receive_text())
+            if reply.get("id") == self.next_id:
+                if "error" in reply:
+                    raise Problem(f"DevTools {method} failed: {reply['error'].get('message')}")
+                return reply.get("result", {})
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def session_from(cookies, user_agent, base_url):
+    """The CheckIn session record from the browser's cookies: only the ePortem site's."""
+    host = urllib.parse.urlsplit(base_url).hostname or ""
+    mine = [c for c in cookies
+            if host == c.get("domain", "").lstrip(".") or host.endswith("." + c.get("domain", "").lstrip("."))]
+    return {"user_agent": user_agent,
+            "cookies": [{"name": c["name"], "value": c["value"], "domain": c.get("domain", ""),
+                         "path": c.get("path") or "/",
+                         "expires": c["expires"] if c.get("expires", -1) > 0 else None} for c in mine]}
+
+
+def stop_browser(process, wait=20):
+    """Quit gracefully (SIGTERM), so Chrome writes its cookies to disk first."""
+    if process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=wait)
+        except Exception:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def read_cookies(browser, profile, base_url):
+    """Open the profile headless on a blank page and read the site's cookies."""
+    import subprocess  # noqa: S404 - starts the person's own browser
+    marker = Path(profile) / "DevToolsActivePort"
+    if marker.exists():
+        marker.unlink()
+    process = subprocess.Popen(  # noqa: S603
+        [browser, f"--user-data-dir={profile}", "--headless=new", "--remote-debugging-port=0",
+         "--remote-debugging-address=127.0.0.1", "--no-first-run", "about:blank"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    devtools = None
+    try:
+        version = devtools_json(devtools_port(profile, time.time() + 30), "/json/version")
+        devtools = DevTools(version["webSocketDebuggerUrl"])
+        cookies = devtools.call("Storage.getCookies").get("cookies", [])
+        # The headless browser says so in its UA; the login was made by the ordinary one.
+        return session_from(cookies, version.get("User-Agent", "").replace("HeadlessChrome/", "Chrome/"), base_url)
+    finally:
+        if devtools:
+            devtools.close()
+        stop_browser(process)
+
+
+def log_in_with_browser(browser, base_url, timeout, say):
+    """Open the login page in a fresh Chrome, wait until the person has logged in,
+    and return the session. The profile is deleted afterwards."""
+    import subprocess  # noqa: S404 - starts the person's own browser
+    host = urllib.parse.urlsplit(base_url).hostname or ""
+    profile = tempfile.mkdtemp(prefix="checkin-eportem-login-")
+    try:
+        process = subprocess.Popen(  # noqa: S603
+            [browser, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--new-window",
+             f"{base_url}{EPORTEM_LOGIN_PATH}?ReturnUrl=%2faplicaciones"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        say("Log in to ePortem in the browser window that just opened, with 'Mantener sesión iniciada' "
+            "(keep session started) ticked. The window closes by itself once you are in. Waiting...")
+        deadline = time.time() + timeout
+        try:
+            while not has_login_cookie(profile, host):
+                if process.poll() is not None:
+                    break  # closed by the person: maybe after logging in, step 2 tells
+                if time.time() > deadline:
+                    raise Problem("timed out waiting for the login")
+                time.sleep(2)
+        finally:
+            stop_browser(process)
+        if not has_login_cookie(profile, host):
+            raise Problem("no ePortem login found: the browser was closed before the login finished")
+        say("Logged in. Reading the session...")
+        return read_cookies(browser, profile, base_url)
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+def cmd_eportem_login(args):
+    """Log in to ePortem here, by hand, and give CheckIn the session."""
+    browser = find_browser(args.browser)
+    if not args.out:
+        api("GET", "/me")  # signed in to CheckIn before asking the person to log in anywhere
+    session = log_in_with_browser(browser, args.site.rstrip("/"), args.timeout,
+                                  say=lambda text: print(text, file=sys.stderr))
+    if not session["cookies"]:
+        raise Problem("the browser has no ePortem cookies; was the login finished?")
+    expiries = sorted(c["expires"] for c in session["cookies"] if c["expires"])
+    summary = {"cookies": len(session["cookies"]),
+               "longest_lasting_cookie_expires": datetime.datetime.fromtimestamp(
+                   expiries[-1], datetime.timezone.utc).isoformat() if expiries else "end of session"}
+    if args.out:
+        fd = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(session, f)
+        emit({**summary, "saved_to": args.out})
+        return 0
+    emit({**summary, "checkin": api("PUT", "/eportem-session", session)})
+    return 0
+
+
 # --- updates --------------------------------------------------------------------------------
 # The skill is only for people with an account, so it comes from the app, with
 # this agent's token: GET /api/v1/skill (version, sha256), /api/v1/skill/checkin.zip.
@@ -394,6 +657,13 @@ def parser():
     clock.add_argument("--yes", action="store_true", help="the person has confirmed this clock event")
     clock.add_argument("--timeout", type=int, default=CLOCK_WAIT_SECONDS, help=argparse.SUPPRESS)
     clock.set_defaults(func=cmd_clock)
+    eportem = sub.add_parser("eportem-login", help="log in to ePortem in a browser here and give CheckIn the "
+                                                   "session (when CheckIn can't log in by itself)")
+    eportem.add_argument("--browser", help="the Chrome, Chromium, Edge or Brave to open (default: found)")
+    eportem.add_argument("--site", default=EPORTEM_URL, help=argparse.SUPPRESS)
+    eportem.add_argument("--timeout", type=int, default=EPORTEM_LOGIN_WAIT_SECONDS, help=argparse.SUPPRESS)
+    eportem.add_argument("--out", help=argparse.SUPPRESS)  # save the session to a file instead (mode 600)
+    eportem.set_defaults(func=cmd_eportem_login)
     update = sub.add_parser("update", help="install the newest skill from the CheckIn app")
     update.add_argument("--check", action="store_true", help="only say whether there is one")
     update.set_defaults(func=cmd_update)

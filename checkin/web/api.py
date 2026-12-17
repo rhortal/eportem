@@ -108,6 +108,30 @@ def verify_account(request: Request, who: Caller = Depends(WRITE), db=Depends(ge
     return service.verify_account(db, s.Session, s.box, s.engine, who.user, who.actor)
 
 
+class CookieIn(BaseModel):
+    name: str
+    value: str
+    domain: str | None = None
+    path: str | None = None
+    expires: float | None = None  # informational; the site decides when a session ends
+
+
+class SessionIn(BaseModel):
+    cookies: list[CookieIn]
+    user_agent: str | None = None
+
+
+@router.put("/eportem-session")
+def put_eportem_session(request: Request, body: SessionIn, who: Caller = Depends(WRITE), db=Depends(get_db)):
+    """Give CheckIn an ePortem session you logged in to yourself (D-032): the site's
+    cookies from your browser and its User-Agent. `checkin.py eportem-login` (the
+    skill) does it for you. It is kept only if it opens the dashboard; never clocks."""
+    s = _state(request)
+    db.commit()  # nothing written yet; never hold a write lock across the network (D-019)
+    return service.import_eportem_session(db, s.Session, s.box, s.engine, who.user, who.actor,
+                                          body.model_dump())
+
+
 @router.get("/eportem/state")
 def eportem_state(request: Request, who: Caller = Depends(READ), db=Depends(get_db)):
     """What ePortem shows right now: working, on a break or not working, and the

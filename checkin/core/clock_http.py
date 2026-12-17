@@ -55,6 +55,11 @@ def cookie_domain(domain):
     return domain if "." in domain.strip(".") else ""
 
 
+def _expiry(value):
+    """A cookie's expiry as whole Unix seconds, or None (ends with the session)."""
+    return int(value) if isinstance(value, int | float) and not isinstance(value, bool) and value > 0 else None
+
+
 def _parse_time(value):
     return datetime.datetime.fromisoformat(value) if value else None
 
@@ -219,8 +224,8 @@ class HttpClock:
             user_agent = data.get("user_agent")
             # requests can't take domain=None (it crashes on .startswith), so a
             # cookie saved without one is stored for any host, as "" means.
-            cookies = [(c["name"], c["value"], cookie_domain(c.get("domain")), c.get("path") or "/")
-                       for c in data["cookies"]]
+            cookies = [(c["name"], c["value"], cookie_domain(c.get("domain")), c.get("path") or "/",
+                        _expiry(c.get("expires"))) for c in data["cookies"]]
             if not all(isinstance(x[0], str) and isinstance(x[1], str) for x in cookies):
                 raise TypeError("cookie name/value is not a string")
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -230,8 +235,8 @@ class HttpClock:
             self.logged_in_at = self.last_used_at = None
             return False
         self.logged_in_at, self.last_used_at = logged_in_at, last_used_at
-        for name, value, domain, cpath in cookies:
-            self.session.cookies.set(name, value, domain=domain, path=cpath)
+        for name, value, domain, cpath, expires in cookies:
+            self.session.cookies.set(name, value, domain=domain, path=cpath, expires=expires)
         if isinstance(user_agent, str) and user_agent:
             self.user_agent = user_agent
             self.session.headers["User-Agent"] = user_agent
@@ -244,8 +249,8 @@ class HttpClock:
         data = {
             "logged_in_at": self.logged_in_at.isoformat() if self.logged_in_at else None,
             "last_used_at": self.last_used_at.isoformat(),
-            "cookies": [{"name": c.name, "value": c.value, "domain": c.domain, "path": c.path}
-                        for c in self.session.cookies],
+            "cookies": [{"name": c.name, "value": c.value, "domain": c.domain, "path": c.path,
+                         "expires": c.expires} for c in self.session.cookies],
         }
         if self.user_agent:
             data["user_agent"] = self.user_agent
@@ -262,8 +267,8 @@ class HttpClock:
     def import_selenium_cookies(self, driver):
         self.session.cookies.clear()
         for c in driver.get_cookies():
-            self.session.cookies.set(c["name"], c["value"],
-                                     domain=cookie_domain(c.get("domain")), path=c.get("path", "/"))
+            self.session.cookies.set(c["name"], c["value"], domain=cookie_domain(c.get("domain")),
+                                     path=c.get("path", "/"), expires=_expiry(c.get("expiry")))
 
     # --- browser login -------------------------------------------------
     def _make_driver(self):

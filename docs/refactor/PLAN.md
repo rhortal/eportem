@@ -676,6 +676,14 @@ error tracking, heartbeat) at this point, in their own `.env`.
       and password lengths, a bounded rate limiter.
 - [x] The website's privacy page states these retention periods (live 2026-12-05).
 
+### After the cutover: logging in by hand (D-032, 2026-12-17)
+- [x] `checkin.py eportem-login` (skill 1.1.0): log in in Chrome on your computer,
+      the session goes to `PUT /api/v1/eportem-session`.
+- [x] Turnstile on the login page fails the run at once (`HumanLoginNeeded`), no
+      browser fallback; the day check warns 3 days before the session ends.
+- [ ] Watch how long a session lasts in use (does ePortem renew `.ASPXAUTH`?), and
+      tune the warning.
+
 ## 9. Risks and open questions
 
 | # | Risk / question | Plan |
